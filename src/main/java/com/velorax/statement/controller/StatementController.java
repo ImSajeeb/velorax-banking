@@ -1,11 +1,12 @@
 package com.velorax.statement.controller;
 
+import com.velorax.common.exception.BusinessException;
 import com.velorax.common.response.ApiResponse;
 import com.velorax.statement.dto.AccountStatementResponse;
 import com.velorax.statement.service.StatementService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -16,6 +17,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
 
 /**
  * REST endpoints for account statement retrieval and CSV/PDF exports.
@@ -24,6 +29,8 @@ import java.time.Instant;
 @RequestMapping("/api/v1/accounts/{accountId}/statement")
 @Tag(name = "Statements", description = "Account statement generation and CSV/PDF export")
 public class StatementController {
+
+    private static final LocalTime END_OF_DAY_MILLIS = LocalTime.of(23, 59, 59, 999_000_000);
 
     private final StatementService statementService;
 
@@ -35,18 +42,23 @@ public class StatementController {
     @Operation(summary = "Generate a JSON account statement for a date range")
     public ResponseEntity<ApiResponse<AccountStatementResponse>> getStatement(
             @PathVariable Long accountId,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
-        return ResponseEntity.ok(ApiResponse.ok(statementService.generateStatement(accountId, from, to)));
+            @Parameter(description = "Start date (yyyy-MM-dd) or ISO timestamp")
+            @RequestParam(required = false) String from,
+            @Parameter(description = "End date (yyyy-MM-dd) or ISO timestamp")
+            @RequestParam(required = false) String to) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                statementService.generateStatement(accountId, parseBoundary(from, false), parseBoundary(to, true))));
     }
 
     @GetMapping(value = "/csv", produces = "text/csv")
     @Operation(summary = "Export account statement as CSV")
     public ResponseEntity<byte[]> exportCsv(
             @PathVariable Long accountId,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
-        byte[] csv = statementService.exportCsv(accountId, from, to);
+            @Parameter(description = "Start date (yyyy-MM-dd) or ISO timestamp")
+            @RequestParam(required = false) String from,
+            @Parameter(description = "End date (yyyy-MM-dd) or ISO timestamp")
+            @RequestParam(required = false) String to) {
+        byte[] csv = statementService.exportCsv(accountId, parseBoundary(from, false), parseBoundary(to, true));
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=statement-account-" + accountId + ".csv")
                 .contentType(MediaType.parseMediaType("text/csv"))
@@ -57,12 +69,30 @@ public class StatementController {
     @Operation(summary = "Export account statement as PDF")
     public ResponseEntity<byte[]> exportPdf(
             @PathVariable Long accountId,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
-        byte[] pdf = statementService.exportPdf(accountId, from, to);
+            @Parameter(description = "Start date (yyyy-MM-dd) or ISO timestamp")
+            @RequestParam(required = false) String from,
+            @Parameter(description = "End date (yyyy-MM-dd) or ISO timestamp")
+            @RequestParam(required = false) String to) {
+        byte[] pdf = statementService.exportPdf(accountId, parseBoundary(from, false), parseBoundary(to, true));
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=statement-account-" + accountId + ".pdf")
                 .contentType(MediaType.APPLICATION_PDF)
                 .body(pdf);
+    }
+
+    private Instant parseBoundary(String value, boolean endOfDay) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String trimmed = value.trim();
+        try {
+            if (trimmed.length() == 10 && !trimmed.contains("T")) {
+                LocalDate date = LocalDate.parse(trimmed);
+                return date.atTime(endOfDay ? END_OF_DAY_MILLIS : LocalTime.MIN).toInstant(ZoneOffset.UTC);
+            }
+            return Instant.parse(trimmed);
+        } catch (DateTimeParseException ex) {
+            throw new BusinessException("INVALID_DATE_FORMAT", "Use yyyy-MM-dd date format (for example, 2026-12-06)");
+        }
     }
 }

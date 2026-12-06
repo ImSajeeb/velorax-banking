@@ -52,7 +52,7 @@ import java.util.List;
 public class StatementService {
 
     private static final DateTimeFormatter DATE_FORMATTER =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneOffset.UTC);
+            DateTimeFormatter.ofPattern("yyyy-MM-dd").withZone(ZoneOffset.UTC);
 
     private final AccountRepository accountRepository;
     private final LedgerEntryRepository ledgerEntryRepository;
@@ -168,7 +168,7 @@ public class StatementService {
                     + " (" + statement.accountType() + " - " + statement.currency() + ")", subtitleFont));
             document.add(new Paragraph("Customer: " + statement.customerName(), subtitleFont));
             document.add(new Paragraph("Period: " + DATE_FORMATTER.format(statement.periodStart())
-                    + " UTC to " + DATE_FORMATTER.format(statement.periodEnd()) + " UTC", subtitleFont));
+                    + " to " + DATE_FORMATTER.format(statement.periodEnd()), subtitleFont));
             Paragraph balances = new Paragraph(
                     "Opening Balance: " + statement.openingBalance() + " " + statement.currency()
                             + "   |   Closing Balance: " + statement.closingBalance() + " " + statement.currency(),

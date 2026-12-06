@@ -14,6 +14,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -252,8 +254,11 @@ class BankingOperationsIntegrationTest {
                 .andExpect(jsonPath("$.data.ledgerBalance").value(0.00))
                 .andExpect(jsonPath("$.data.reconciled").value(true));
 
-        // 7. Statement JSON, CSV, PDF
+        // 7. Statement JSON, CSV, PDF (supports date-only yyyy-MM-dd bounds and omits time in exports)
+        String todayUtc = LocalDate.now(ZoneOffset.UTC).toString();
         mockMvc.perform(get("/api/v1/accounts/" + accAId + "/statement")
+                        .param("from", todayUtc)
+                        .param("to", todayUtc)
                         .header("Authorization", "Bearer " + tokenA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.closingBalance").value(17000.00))
@@ -265,7 +270,8 @@ class BankingOperationsIntegrationTest {
                 .andReturn();
         String csvBody = csvRes.getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(csvBody).contains("Date (UTC),Transaction Reference,Type,Description,Debit,Credit,Running Balance");
-        assertThat(csvBody).contains(depRef);
+        assertThat(csvBody).contains(todayUtc + "," + depRef);
+        assertThat(csvBody).doesNotContain(todayUtc + " ");
 
         MvcResult pdfRes = mockMvc.perform(get("/api/v1/accounts/" + accAId + "/statement/pdf")
                         .header("Authorization", "Bearer " + tokenA))

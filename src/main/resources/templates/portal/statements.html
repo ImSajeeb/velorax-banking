@@ -22,12 +22,12 @@
                         <select id="stmtAccountId" required></select>
                     </div>
                     <div class="form-group">
-                        <label for="stmtFrom">From (UTC, optional)</label>
-                        <input type="datetime-local" id="stmtFrom"/>
+                        <label for="stmtFrom">From Date (optional)</label>
+                        <input type="date" id="stmtFrom"/>
                     </div>
                     <div class="form-group">
-                        <label for="stmtTo">To (UTC, optional)</label>
-                        <input type="datetime-local" id="stmtTo"/>
+                        <label for="stmtTo">To Date (optional)</label>
+                        <input type="date" id="stmtTo"/>
                     </div>
                     <div class="btn-group">
                         <button type="submit" class="btn btn-primary">Generate</button>
@@ -94,8 +94,8 @@
         const fromVal = document.getElementById('stmtFrom').value;
         const toVal = document.getElementById('stmtTo').value;
         const params = new URLSearchParams();
-        if (fromVal) params.set('from', new Date(fromVal + ':00Z').toISOString());
-        if (toVal) params.set('to', new Date(toVal + ':00Z').toISOString());
+        if (fromVal) params.set('from', fromVal);
+        if (toVal) params.set('to', toVal);
         const q = params.toString();
         return q ? '?' + q : '';
     }
@@ -122,7 +122,7 @@
             } else {
                 tbody.innerHTML = s.entries.map(e => `
                     <tr>
-                        <td>${VeloraX.formatDate(e.entryDate)}</td>
+                        <td>${VeloraX.formatDateOnly(e.entryDate)}</td>
                         <td class="mono">${VeloraX.esc(e.transactionReference)}</td>
                         <td><span class="badge badge-type">${e.transactionType}</span></td>
                         <td>${VeloraX.esc(e.description)}</td>

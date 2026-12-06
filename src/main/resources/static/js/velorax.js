@@ -296,6 +296,11 @@ const VeloraX = (() => {
         return new Date(iso).toISOString().replace('T', ' ').substring(0, 19);
     }
 
+    function formatDateOnly(iso) {
+        if (!iso) return '—';
+        return new Date(iso).toISOString().substring(0, 10);
+    }
+
     function esc(str) {
         if (str === null || str === undefined) return '';
         return String(str)
@@ -341,6 +346,7 @@ const VeloraX = (() => {
         toast,
         formatMoney,
         formatDate,
+        formatDateOnly,
         esc,
         copyText,
         customerStatusLabel
