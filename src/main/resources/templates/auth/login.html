@@ -61,13 +61,18 @@
             window.location.href = VeloraX.getPostLoginRoute();
             return;
         }
-        ['username', 'password'].forEach(id => {
-            const input = document.getElementById(id);
+        const usernameInput = document.getElementById('username');
+        const passwordInput = document.getElementById('password');
+        const unlockLoginInputs = () => {
+            usernameInput.removeAttribute('readonly');
+            passwordInput.removeAttribute('readonly');
+        };
+        [usernameInput, passwordInput].forEach(input => {
             input.value = '';
             input.setAttribute('readonly', 'readonly');
-            const unlock = () => input.removeAttribute('readonly');
-            input.addEventListener('pointerdown', unlock, { once: true });
-            input.addEventListener('focus', unlock, { once: true });
+            input.addEventListener('pointerdown', unlockLoginInputs);
+            input.addEventListener('mousedown', unlockLoginInputs);
+            input.addEventListener('focus', unlockLoginInputs);
         });
         document.getElementById('loginForm').addEventListener('submit', async (e) => {
             e.preventDefault();
