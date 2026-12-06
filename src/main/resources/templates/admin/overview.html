@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('Admin Operations Overview')}"></head>
+<body>
+<div class="app-layout">
+    <div th:replace="~{fragments/layout :: sidebar(${activePage}, ${portalMode})}"></div>
+
+    <main class="main-content">
+        <div th:replace="~{fragments/layout :: topbar(${pageTitle}, ${portalMode})}"></div>
+
+        <div class="content-container">
+            <div th:replace="~{fragments/layout :: adminGuard}"></div>
+
+            <div id="adminContent" class="hidden" style="display:grid;gap:20px">
+                <div class="kpi-grid">
+                    <div class="kpi-card kpi-highlight-admin">
+                        <div class="kpi-label">This Month's Total</div>
+                        <div class="kpi-value mono" id="kpiMonthlyVol">৳ 0.00</div>
+                        <div class="kpi-sub" id="kpiMonthlyCount">0 transactions this month</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-label">Total Customers</div>
+                        <div class="kpi-value" id="kpiCustomers">0</div>
+                        <div class="kpi-sub">Approved &amp; waiting</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-label">Total Accounts</div>
+                        <div class="kpi-value" id="kpiAccounts">0</div>
+                        <div class="kpi-sub">Savings &amp; Current</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-label">Balance Check</div>
+                        <div class="kpi-value" id="kpiReconciled">—</div>
+                        <div class="kpi-sub" id="kpiDiscrepancy">Checking account balances...</div>
+                    </div>
+                </div>
+
+                <div class="dashboard-grid">
+                    <section class="card">
+                        <div class="card-header">
+                            <div>
+                                <h2>Daily Transaction Total</h2>
+                                <p class="card-sub">Completed transaction amounts per day</p>
+                            </div>
+                            <button type="button" class="btn btn-outline btn-sm" onclick="loadAdminOverview()">Refresh</button>
+                        </div>
+                        <div id="adminDailyChart" class="chart-container">
+                            <div class="skeleton" style="height:170px"></div>
+                        </div>
+                    </section>
+
+                    <section class="card">
+                        <div class="card-header">
+                            <div>
+                                <h2>Transaction Status Summary</h2>
+                                <p class="card-sub">Completed, reversed, and failed counts</p>
+                            </div>
+                        </div>
+                        <div id="adminStatusBars" class="progress-stack">
+                            <div class="skeleton" style="height:120px"></div>
+                        </div>
+                    </section>
+                </div>
+
+                <div class="dashboard-grid">
+                    <section class="card">
+                        <div class="card-header">
+                            <div>
+                                <h2>Recent Transactions</h2>
+                                <p class="card-sub">Latest transactions from all customers</p>
+                            </div>
+                            <a href="/admin/transactions" class="btn btn-outline btn-sm">See All</a>
+                        </div>
+                        <div class="table-wrap">
+                            <table class="data-table">
+                                <thead>
+                                <tr><th>Reference</th><th>Type</th><th>From</th><th>To</th><th class="num">Amount</th><th>Status</th></tr>
+                                </thead>
+                                <tbody id="adminRecentTxBody">
+                                <tr><td colspan="6" class="empty-state">Loading...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    <section class="card">
+                        <div class="card-header">
+                            <div>
+                                <h2>Recent Audit Trail</h2>
+                                <p class="card-sub">Latest administrative &amp; security events</p>
+                            </div>
+                            <a href="/admin/reports" class="btn btn-outline btn-sm">View All</a>
+                        </div>
+                        <div class="table-wrap">
+                            <table class="data-table">
+                                <thead>
+                                <tr><th>Action</th><th>Entity</th><th>Timestamp (UTC)</th></tr>
+                                </thead>
+                                <tbody id="adminRecentAuditBody">
+                                <tr><td colspan="3" class="empty-state">Loading...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<div th:replace="~{fragments/layout :: scripts}"></div>
+<script>
+    document.addEventListener('DOMContentLoaded', async () => {
+        if (!VeloraX.requireAuth('admin')) return;
+        document.getElementById('adminContent').classList.remove('hidden');
+        await loadAdminOverview();
+    });
+
+    async function loadAdminOverview() {
+        try {
+            const now = new Date();
+            const [custRes, reconRes, monthlyRes, dailyRes, statusRes, txRes, auditRes] = await Promise.all([
+                VeloraX.request('/api/v1/customers?size=1'),
+                VeloraX.request('/api/v1/reports/reconciliation'),
+                VeloraX.request('/api/v1/reports/monthly-summary?year=' + now.getUTCFullYear() + '&month=' + (now.getUTCMonth() + 1)),
+                VeloraX.request('/api/v1/reports/daily-volume'),
+                VeloraX.request('/api/v1/reports/status-summary'),
+                VeloraX.request('/api/v1/transactions/history?size=6'),
+                VeloraX.request('/api/v1/audit-logs?size=6')
+            ]);
+
+            VeloraX.animateValue(document.getElementById('kpiCustomers'), custRes.data.totalElements ?? 0, false);
+
+            const recon = reconRes.data;
+            VeloraX.animateValue(document.getElementById('kpiAccounts'), recon.totalAccounts, false);
+            document.getElementById('kpiReconciled').textContent = recon.reconciledAccounts + ' / ' + recon.totalAccounts;
+            document.getElementById('kpiDiscrepancy').textContent = recon.discrepantAccounts === 0
+                ? '100% balanced against ledger'
+                : recon.discrepantAccounts + ' discrepant accounts!';
+
+            const m = monthlyRes.data;
+            VeloraX.animateValue(document.getElementById('kpiMonthlyVol'), m.totalPostedVolume || 0, true);
+            document.getElementById('kpiMonthlyCount').textContent = m.totalTransactions + ' transactions this month';
+
+            const dailyItems = (dailyRes.data || []).slice(-10).map(d => ({
+                label: String(d.date).substring(5),
+                value: Number(d.totalAmount || 0)
+            }));
+            VeloraX.renderBarChart('adminDailyChart', dailyItems, '#d97706');
+
+            const statuses = statusRes.data || [];
+            const totalStatusCount = Math.max(1, statuses.reduce((s, i) => s + Number(i.transactionCount || 0), 0));
+            const colorMap = { POSTED: '#10b981', REVERSED: '#f59e0b', FAILED: '#ef4444', PENDING: '#3b82f6' };
+            document.getElementById('adminStatusBars').innerHTML = statuses.length === 0
+                ? '<div class="empty-state">No transaction status records yet.</div>'
+                : statuses.map(s => {
+                    const pct = Math.round((Number(s.transactionCount || 0) / totalStatusCount) * 100);
+                    return `
+                        <div class="progress-row">
+                            <div class="progress-meta">
+                                <span><strong>${s.status}</strong> (${s.transactionCount})</span>
+                                <span class="mono">${VeloraX.formatMoney(s.totalAmount)} · ${pct}%</span>
+                            </div>
+                            <div class="progress-track">
+                                <div class="progress-fill" style="width:${pct}%;background:${colorMap[s.status] || '#64748b'}"></div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+            const txs = txRes.data.content || [];
+            document.getElementById('adminRecentTxBody').innerHTML = txs.length === 0
+                ? '<tr><td colspan="6" class="empty-state">No transactions yet.</td></tr>'
+                : txs.map(tx => `
+                    <tr>
+                        <td class="mono">${VeloraX.esc(tx.reference)}</td>
+                        <td><span class="badge badge-type">${tx.type}</span></td>
+                        <td class="mono">${tx.sourceAccountNumber || '—'}</td>
+                        <td class="mono">${tx.destinationAccountNumber || '—'}</td>
+                        <td class="num mono">${VeloraX.formatMoney(tx.amount, tx.currency)}</td>
+                        <td><span class="badge badge-${tx.status.toLowerCase()}">${tx.status}</span></td>
+                    </tr>
+                `).join('');
+
+            const audits = auditRes.data.content || [];
+            document.getElementById('adminRecentAuditBody').innerHTML = audits.length === 0
+                ? '<tr><td colspan="3" class="empty-state">No audit logs yet.</td></tr>'
+                : audits.map(a => `
+                    <tr>
+                        <td><span class="badge badge-type">${VeloraX.esc(a.action)}</span></td>
+                        <td class="mono">${VeloraX.esc(a.entityType)} #${VeloraX.esc(a.entityId)}</td>
+                        <td>${VeloraX.formatDate(a.createdAt)}</td>
+                    </tr>
+                `).join('');
+        } catch (err) {
+            VeloraX.toast(err.message || 'Failed to load admin overview', 'error');
+        }
+    }
+</script>
+</body>
+</html>

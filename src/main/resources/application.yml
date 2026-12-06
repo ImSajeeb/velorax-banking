@@ -1,0 +1,47 @@
+spring:
+  application:
+    name: velorax-core-banking
+
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:velorax}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: ${DB_USERNAME:velorax_user}
+    password: ${DB_PASSWORD:velorax_pass}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+        jdbc:
+          time_zone: UTC
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+server:
+  port: ${SERVER_PORT:8080}
+
+velorax:
+  security:
+    jwt:
+      secret: ${JWT_SECRET:V3l0rAx-C0r3-B4nk1ng-S3cr3t-K3y-2026-Must-Be-At-Least-32-Bytes!}
+      expiration-ms: ${JWT_EXPIRATION_MS:3600000}
+  idempotency:
+    ttl-hours: 24
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+
+logging:
+  level:
+    com.velorax: INFO
+    org.hibernate.SQL: WARN

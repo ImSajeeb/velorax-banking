@@ -1,0 +1,37 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: velorax-mysql
+    environment:
+      MYSQL_DATABASE: velorax
+      MYSQL_USER: velorax_user
+      MYSQL_PASSWORD: velorax_pass
+      MYSQL_ROOT_PASSWORD: root_password
+    ports:
+      - "3306:3306"
+    volumes:
+      - velorax_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uvelorax_user", "-pvelorax_pass"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    container_name: velorax-api
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: velorax
+      DB_USERNAME: velorax_user
+      DB_PASSWORD: velorax_pass
+      JWT_SECRET: ${JWT_SECRET:-V3l0rAx-C0r3-B4nk1ng-S3cr3t-K3y-2026-Must-Be-At-Least-32-Bytes!}
+    ports:
+      - "8080:8080"
+
+volumes:
+  velorax_mysql_data:

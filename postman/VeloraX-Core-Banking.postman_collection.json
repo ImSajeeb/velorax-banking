@@ -1,0 +1,226 @@
+{
+  "info": {
+    "name": "VeloraX – Core Banking REST API",
+    "_postman_id": "a7f9c1b2-3e4d-45c6-8b11-000000000001",
+    "description": "End-to-end API collection for VeloraX Core Banking Management System (Auth, Customers, Accounts, Transactions, Double-Entry Ledger, Statements, Reports, and Audit Logs).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080/api/v1" },
+    { "key": "token", "value": "" },
+    { "key": "accountId", "value": "1" },
+    { "key": "accountNumber", "value": "1000000001" },
+    { "key": "destAccountNumber", "value": "1000000002" },
+    { "key": "txReference", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Authentication",
+      "item": [
+        {
+          "name": "Register Customer",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"sajeeb\",\n  \"password\": \"VeloraX#2026\",\n  \"firstName\": \"Sajeeb\",\n  \"lastName\": \"Khan\",\n  \"email\": \"sajeeb@velorax.io\",\n  \"phone\": \"+8801711000001\",\n  \"nationalId\": \"NID-199800001\",\n  \"dateOfBirth\": \"1998-04-15\",\n  \"address\": \"Dhaka, Bangladesh\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/auth/register", "host": ["{{baseUrl}}"], "path": ["auth", "register"] }
+          }
+        },
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"sajeeb\",\n  \"password\": \"VeloraX#2026\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+          }
+        },
+        {
+          "name": "Current User (/me)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": { "raw": "{{baseUrl}}/auth/me", "host": ["{{baseUrl}}"], "path": ["auth", "me"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Customers",
+      "item": [
+        {
+          "name": "My Profile",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": { "raw": "{{baseUrl}}/customers/me", "host": ["{{baseUrl}}"], "path": ["customers", "me"] }
+          }
+        },
+        {
+          "name": "List Customers (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": { "raw": "{{baseUrl}}/customers?page=0&size=20", "host": ["{{baseUrl}}"], "path": ["customers"], "query": [{ "key": "page", "value": "0" }, { "key": "size", "value": "20" }] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Accounts",
+      "item": [
+        {
+          "name": "Open Savings Account",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountTypeCode\": \"SAVINGS\",\n  \"currency\": \"BDT\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/accounts", "host": ["{{baseUrl}}"], "path": ["accounts"] }
+          }
+        },
+        {
+          "name": "List Accounts",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": { "raw": "{{baseUrl}}/accounts", "host": ["{{baseUrl}}"], "path": ["accounts"] }
+          }
+        },
+        {
+          "name": "Get Reconciled Account Balance",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": { "raw": "{{baseUrl}}/accounts/{{accountId}}/balance", "host": ["{{baseUrl}}"], "path": ["accounts", "{{accountId}}", "balance"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Transactions & Ledger",
+      "item": [
+        {
+          "name": "Deposit Funds",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Idempotency-Key", "value": "{{$guid}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountNumber\": \"{{accountNumber}}\",\n  \"amount\": 20000.00,\n  \"currency\": \"BDT\",\n  \"description\": \"Initial savings deposit\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/transactions/deposit", "host": ["{{baseUrl}}"], "path": ["transactions", "deposit"] }
+          }
+        },
+        {
+          "name": "Withdraw Funds",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Idempotency-Key", "value": "{{$guid}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountNumber\": \"{{accountNumber}}\",\n  \"amount\": 3000.00,\n  \"currency\": \"BDT\",\n  \"description\": \"ATM withdrawal\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/transactions/withdrawal", "host": ["{{baseUrl}}"], "path": ["transactions", "withdrawal"] }
+          }
+        },
+        {
+          "name": "Transfer Funds",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Idempotency-Key", "value": "{{$guid}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fromAccount\": \"{{accountNumber}}\",\n  \"toAccount\": \"{{destAccountNumber}}\",\n  \"amount\": 5000.00,\n  \"currency\": \"BDT\",\n  \"description\": \"Personal fund transfer\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/transactions/transfer", "host": ["{{baseUrl}}"], "path": ["transactions", "transfer"] }
+          }
+        },
+        {
+          "name": "Get Transaction Ledger Entries",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": { "raw": "{{baseUrl}}/ledger/transactions/{{txReference}}", "host": ["{{baseUrl}}"], "path": ["ledger", "transactions", "{{txReference}}"] }
+          }
+        },
+        {
+          "name": "Transaction History",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": { "raw": "{{baseUrl}}/transactions/history?page=0&size=20", "host": ["{{baseUrl}}"], "path": ["transactions", "history"], "query": [{ "key": "page", "value": "0" }, { "key": "size", "value": "20" }] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Statements & Reports",
+      "item": [
+        {
+          "name": "Account Statement (JSON)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": { "raw": "{{baseUrl}}/accounts/{{accountId}}/statement", "host": ["{{baseUrl}}"], "path": ["accounts", "{{accountId}}", "statement"] }
+          }
+        },
+        {
+          "name": "Account Statement (CSV)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": { "raw": "{{baseUrl}}/accounts/{{accountId}}/statement/csv", "host": ["{{baseUrl}}"], "path": ["accounts", "{{accountId}}", "statement", "csv"] }
+          }
+        },
+        {
+          "name": "Account Statement (PDF)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": { "raw": "{{baseUrl}}/accounts/{{accountId}}/statement/pdf", "host": ["{{baseUrl}}"], "path": ["accounts", "{{accountId}}", "statement", "pdf"] }
+          }
+        },
+        {
+          "name": "Monthly Transaction Summary (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": { "raw": "{{baseUrl}}/reports/monthly-summary?year=2026&month=12", "host": ["{{baseUrl}}"], "path": ["reports", "monthly-summary"], "query": [{ "key": "year", "value": "2026" }, { "key": "month", "value": "12" }] }
+          }
+        },
+        {
+          "name": "Ledger Reconciliation Report (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": { "raw": "{{baseUrl}}/reports/reconciliation", "host": ["{{baseUrl}}"], "path": ["reports", "reconciliation"] }
+          }
+        }
+      ]
+    }
+  ]
+}

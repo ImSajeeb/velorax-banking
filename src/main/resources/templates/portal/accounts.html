@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('My Accounts')}"></head>
+<body>
+<div class="app-layout">
+    <div th:replace="~{fragments/layout :: sidebar(${activePage}, ${portalMode})}"></div>
+
+    <main class="main-content">
+        <div th:replace="~{fragments/layout :: topbar(${pageTitle}, ${portalMode})}"></div>
+
+        <div class="content-container">
+            <div id="approvalWaitBanner" class="alert hidden" style="background:var(--vx-amber-soft);color:var(--vx-amber);border:1px solid rgba(217,119,6,0.3);margin-bottom:0">
+                <strong>Waiting for Admin Approval:</strong> An administrator must approve your profile before you can request a new bank account.
+            </div>
+
+            <div id="suspendedBanner" class="alert alert-error hidden" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:0" onclick="VeloraX.openModal('suspensionModal')">
+                <div>
+                    <strong>Your Profile Is Suspended</strong>
+                    <span style="display:block;font-size:12px">Click here to see the reason written by the administrator.</span>
+                </div>
+                <button type="button" class="btn btn-danger btn-xs">View Reason</button>
+            </div>
+
+            <section class="card">
+                <div class="card-header">
+                    <div>
+                        <h2>Request a New Bank Account</h2>
+                        <p class="card-sub">Every new account request requires administrator approval before the account is opened</p>
+                    </div>
+                </div>
+                <form id="requestAccountForm" class="inline-form">
+                    <div class="form-group">
+                        <label for="accountTypeCode">Account Type</label>
+                        <select id="accountTypeCode" required>
+                            <option value="SAVINGS">Savings Account (Min Balance: ৳500 · Daily Limit: ৳100,000)</option>
+                            <option value="CURRENT">Current Account (Min Balance: ৳0 · Daily Limit: ৳500,000)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="currency">Currency</label>
+                        <input type="text" id="currency" value="BDT" maxlength="3" required/>
+                    </div>
+                    <div class="form-group">
+                        <label for="reqNote">Note for Admin (Optional)</label>
+                        <input type="text" id="reqNote" maxlength="255" placeholder="e.g. Personal savings account"/>
+                    </div>
+                    <div>
+                        <button type="submit" class="btn btn-primary" id="openAccBtn">Send Request</button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="card">
+                <div class="card-header">
+                    <div>
+                        <h2>My Accounts</h2>
+                        <p class="card-sub">Check your balance, download statements, or copy an account number</p>
+                    </div>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="refreshAccountsPage()">Refresh</button>
+                </div>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th>Account Number</th>
+                            <th>Account Type</th>
+                            <th>Ledger Code</th>
+                            <th class="num">Available Balance</th>
+                            <th>Status</th>
+                            <th>Opened (UTC)</th>
+                            <th>Actions</th>
+                        </tr>
+                        </thead>
+                        <tbody id="accountsTableBody">
+                        <tr><td colspan="7" class="empty-state">Loading your accounts...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="card">
+                <div class="card-header">
+                    <div>
+                        <h2>My Account Opening Requests</h2>
+                        <p class="card-sub">Track whether an administrator has approved or rejected your account requests</p>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th>Requested On (UTC)</th>
+                            <th>Account Type</th>
+                            <th>Currency</th>
+                            <th>Your Note</th>
+                            <th>Status</th>
+                            <th>Admin Response</th>
+                            <th>Opened Account #</th>
+                        </tr>
+                        </thead>
+                        <tbody id="myRequestsBody">
+                        <tr><td colspan="7" class="empty-state">Loading requests...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </main>
+</div>
+
+<!-- Balance Check Modal -->
+<div id="balanceModal" class="modal hidden">
+    <div class="modal-backdrop" onclick="VeloraX.closeModal('balanceModal')"></div>
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <div>
+                <h3>Balance Check</h3>
+                <p class="mono" id="balanceModalAcc">—</p>
+            </div>
+            <button type="button" class="modal-close" onclick="VeloraX.closeModal('balanceModal')">×</button>
+        </div>
+        <div class="modal-body" id="balanceModalBody">Loading...</div>
+    </div>
+</div>
+
+<!-- Suspension Reason Modal -->
+<div id="suspensionModal" class="modal hidden">
+    <div class="modal-backdrop" onclick="VeloraX.closeModal('suspensionModal')"></div>
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <div>
+                <h3>Profile Suspension Details</h3>
+                <p class="muted" id="suspDateText">—</p>
+            </div>
+            <button type="button" class="modal-close" onclick="VeloraX.closeModal('suspensionModal')">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="alert alert-error" style="margin-bottom:14px">
+                <strong>Reason provided by Administrator:</strong>
+                <p id="suspReasonText" style="margin-top:6px">—</p>
+            </div>
+            <p class="muted">Please contact a bank administrator to review and lift this suspension.</p>
+        </div>
+    </div>
+</div>
+
+<div th:replace="~{fragments/layout :: scripts}"></div>
+<script>
+    document.addEventListener('DOMContentLoaded', async () => {
+        if (!VeloraX.requireAuth('client')) return;
+        await Promise.all([checkApprovalStatus(), refreshAccountsPage()]);
+
+        document.getElementById('requestAccountForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('openAccBtn');
+            btn.disabled = true;
+            try {
+                const payload = {
+                    accountTypeCode: document.getElementById('accountTypeCode').value,
+                    currency: document.getElementById('currency').value.trim().toUpperCase(),
+                    note: document.getElementById('reqNote').value.trim() || null
+                };
+                await VeloraX.request('/api/v1/account-requests', {
+                    method: 'POST',
+                    body: JSON.stringify(payload)
+                });
+                document.getElementById('reqNote').value = '';
+                VeloraX.toast('Account request sent to Admin for approval', 'success');
+                await loadMyRequests();
+            } catch (err) {
+                VeloraX.toast(err.message || 'Could not submit request', 'error');
+            } finally {
+                btn.disabled = false;
+            }
+        });
+    });
+
+    async function refreshAccountsPage() {
+        await Promise.all([loadMyAccounts(), loadMyRequests()]);
+    }
+
+    async function checkApprovalStatus() {
+        try {
+            const res = await VeloraX.request('/api/v1/customers/me');
+            const c = res.data;
+            if (c.status === 'INACTIVE') {
+                document.getElementById('approvalWaitBanner').classList.remove('hidden');
+                const btn = document.getElementById('openAccBtn');
+                btn.disabled = true;
+                btn.textContent = 'Waiting for Approval';
+            } else if (c.status === 'SUSPENDED') {
+                document.getElementById('suspendedBanner').classList.remove('hidden');
+                document.getElementById('suspReasonText').textContent = c.suspensionReason || 'No reason provided.';
+                document.getElementById('suspDateText').textContent = c.suspendedAt
+                    ? 'Suspended on ' + VeloraX.formatDate(c.suspendedAt) + ' UTC'
+                    : 'Status: Suspended';
+                const btn = document.getElementById('openAccBtn');
+                btn.disabled = true;
+                btn.textContent = 'Profile Suspended';
+            }
+        } catch {
+            // Admin-only user without customer profile
+        }
+    }
+
+    async function loadMyAccounts() {
+        try {
+            const res = await VeloraX.request('/api/v1/accounts?mineOnly=true&size=50');
+            const accounts = res.data.content || [];
+            const tbody = document.getElementById('accountsTableBody');
+
+            if (accounts.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="empty-state">You have no active bank accounts yet. Submit a request above.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = accounts.map(a => `
+                <tr>
+                    <td class="mono"><strong>${VeloraX.esc(a.accountNumber)}</strong></td>
+                    <td>${VeloraX.esc(a.accountTypeName)} <span class="muted">(${VeloraX.esc(a.accountTypeCode)})</span></td>
+                    <td class="mono muted">${VeloraX.esc(a.ledgerAccountCode)}</td>
+                    <td class="num mono"><strong>${VeloraX.formatMoney(a.balance, a.currency)}</strong></td>
+                    <td><span class="badge badge-${a.status.toLowerCase()}">${a.status}</span></td>
+                    <td>${VeloraX.formatDate(a.openedAt)}</td>
+                    <td>
+                        <div class="btn-group">
+                            <button type="button" class="btn btn-outline btn-xs" onclick="VeloraX.copyText('${VeloraX.esc(a.accountNumber)}', 'Account # copied')">Copy #</button>
+                            <button type="button" class="btn btn-outline btn-xs" onclick="checkBalance(${a.id})">Check Balance</button>
+                            <a href="/statements?accountId=${a.id}" class="btn btn-outline btn-xs">Statement</a>
+                            <a href="/transactions?tab=transfer" class="btn btn-primary btn-xs">Transfer</a>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        } catch (err) {
+            VeloraX.toast(err.message || 'Failed to load accounts', 'error');
+        }
+    }
+
+    async function loadMyRequests() {
+        try {
+            const res = await VeloraX.request('/api/v1/account-requests/mine?size=20');
+            const rows = res.data.content || [];
+            const tbody = document.getElementById('myRequestsBody');
+            if (rows.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="empty-state">No account requests submitted yet.</td></tr>';
+                return;
+            }
+            const statusLabels = { PENDING: 'Waiting Approval', APPROVED: 'Approved', REJECTED: 'Rejected' };
+            const statusClass = { PENDING: 'frozen', APPROVED: 'active', REJECTED: 'closed' };
+            tbody.innerHTML = rows.map(r => `
+                <tr>
+                    <td>${VeloraX.formatDate(r.createdAt)}</td>
+                    <td>${VeloraX.esc(r.accountTypeCode)}</td>
+                    <td>${VeloraX.esc(r.currency)}</td>
+                    <td>${VeloraX.esc(r.note || '—')}</td>
+                    <td><span class="badge badge-${statusClass[r.status] || 'type'}">${statusLabels[r.status] || r.status}</span></td>
+                    <td>${VeloraX.esc(r.reviewNote || 'Pending review')}</td>
+                    <td class="mono">${r.createdAccountNumber ? VeloraX.esc(r.createdAccountNumber) : '—'}</td>
+                </tr>
+            `).join('');
+        } catch (err) {
+            VeloraX.toast(err.message || 'Failed to load requests', 'error');
+        }
+    }
+
+    async function checkBalance(accountId) {
+        VeloraX.openModal('balanceModal');
+        document.getElementById('balanceModalAcc').textContent = 'Account #' + accountId;
+        document.getElementById('balanceModalBody').innerHTML = 'Checking balance...';
+        try {
+            const res = await VeloraX.request('/api/v1/accounts/' + accountId + '/balance');
+            const b = res.data;
+            document.getElementById('balanceModalAcc').textContent = b.accountNumber + ' (' + b.currency + ')';
+            document.getElementById('balanceModalBody').innerHTML = `
+                <div class="recon-grid">
+                    <div class="recon-box"><span>Account Balance</span><strong class="mono">${VeloraX.formatMoney(b.storedBalance, b.currency)}</strong></div>
+                    <div class="recon-box"><span>Ledger Total</span><strong class="mono">${VeloraX.formatMoney(b.ledgerBalance, b.currency)}</strong></div>
+                    <div class="recon-box"><span>Difference</span><strong class="mono">${VeloraX.formatMoney(b.discrepancy, b.currency)}</strong></div>
+                    <div class="recon-box"><span>Result</span><span class="badge ${b.reconciled ? 'badge-active' : 'badge-frozen'}">${b.reconciled ? 'MATCHED' : 'MISMATCH'}</span></div>
+                </div>
+            `;
+        } catch (err) {
+            document.getElementById('balanceModalBody').innerHTML = '<div class="alert alert-error">' + VeloraX.esc(err.message) + '</div>';
+        }
+    }
+</script>
+</body>
+</html>

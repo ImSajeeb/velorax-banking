@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('Reports & Audit Logs')}"></head>
+<body>
+<div class="app-layout">
+    <div th:replace="~{fragments/layout :: sidebar(${activePage}, ${portalMode})}"></div>
+
+    <main class="main-content">
+        <div th:replace="~{fragments/layout :: topbar(${pageTitle}, ${portalMode})}"></div>
+
+        <div class="content-container">
+            <div th:replace="~{fragments/layout :: adminGuard}"></div>
+
+            <div id="adminContent" class="hidden" style="display:grid;gap:20px">
+                <div class="dashboard-grid">
+                    <section class="card">
+                        <div class="card-header">
+                            <div>
+                                <h2>Monthly Summary</h2>
+                                <p class="card-sub">Total deposits, withdrawals, and transfers for a month</p>
+                            </div>
+                            <div class="filter-bar">
+                                <input type="number" id="reportYear" min="2000" max="2100" style="width:90px"/>
+                                <input type="number" id="reportMonth" min="1" max="12" style="width:70px"/>
+                                <button type="button" class="btn btn-primary btn-sm" onclick="loadMonthlyReport()">View</button>
+                            </div>
+                        </div>
+                        <div id="monthlySummaryBody">Loading...</div>
+                    </section>
+
+                    <section class="card">
+                        <div class="card-header">
+                            <div>
+                                <h2>Status Summary &amp; Daily Totals</h2>
+                                <p class="card-sub">Overview of completed, reversed, and failed activity</p>
+                            </div>
+                        </div>
+                        <div id="statusSummaryBody">Loading...</div>
+                    </section>
+                </div>
+
+                <section class="card">
+                    <div class="card-header">
+                        <div>
+                            <h2>All Accounts Balance Check</h2>
+                            <p class="card-sub">Confirms every account balance matches its transaction ledger</p>
+                        </div>
+                        <button type="button" class="btn btn-outline btn-sm" onclick="loadReconciliation()">Run Check</button>
+                    </div>
+                    <div id="reconSummary" class="recon-grid"></div>
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                            <tr><th>Account #</th><th>Currency</th><th>Status</th><th class="num">Stored</th><th class="num">Ledger</th><th class="num">Discrepancy</th><th>Result</th></tr>
+                            </thead>
+                            <tbody id="reconTableBody"></tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <section class="card">
+                    <div class="card-header">
+                        <div>
+                            <h2>Administrative Audit Logs</h2>
+                            <p class="card-sub">Immutable platform event history</p>
+                        </div>
+                        <div class="filter-bar">
+                            <input type="text" id="auditActionFilter" placeholder="Filter action (e.g. DELETED, RECOVERED)..."/>
+                            <button type="button" class="btn btn-outline btn-sm" onclick="loadAuditLogs()">Refresh</button>
+                        </div>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                            <tr><th>Timestamp (UTC)</th><th>Actor User ID</th><th>Action</th><th>Entity</th><th>Details</th></tr>
+                            </thead>
+                            <tbody id="auditTableBody"></tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </main>
+</div>
+
+<div th:replace="~{fragments/layout :: scripts}"></div>
+<script>
+    document.addEventListener('DOMContentLoaded', async () => {
+        if (!VeloraX.requireAuth('admin')) return;
+        document.getElementById('adminContent').classList.remove('hidden');
+
+        const now = new Date();
+        document.getElementById('reportYear').value = now.getUTCFullYear();
+        document.getElementById('reportMonth').value = now.getUTCMonth() + 1;
+
+        document.getElementById('auditActionFilter').addEventListener('input', renderAuditRows);
+        await Promise.all([
+            loadMonthlyReport(),
+            loadStatusAndDaily(),
+            loadReconciliation(),
+            loadAuditLogs()
+        ]);
+    });
+
+    async function loadMonthlyReport() {
+        const year = document.getElementById('reportYear').value;
+        const month = document.getElementById('reportMonth').value;
+        try {
+            const res = await VeloraX.request('/api/v1/reports/monthly-summary?year=' + year + '&month=' + month);
+            const m = res.data;
+            const rows = m.items || [];
+            document.getElementById('monthlySummaryBody').innerHTML = rows.length === 0
+                ? '<div class="empty-state">No transactions in ' + year + '-' + month + '.</div>'
+                : `
+                    <div class="muted" style="margin-bottom:8px">Total: <strong>${m.totalTransactions}</strong> · Posted Volume: <strong class="mono">${VeloraX.formatMoney(m.totalPostedVolume)}</strong></div>
+                    <table class="data-table">
+                        <thead><tr><th>Type</th><th>Status</th><th class="num">Count</th><th class="num">Total</th></tr></thead>
+                        <tbody>${rows.map(i => `<tr><td>${i.transactionType}</td><td>${i.transactionStatus}</td><td class="num">${i.transactionCount}</td><td class="num mono">${VeloraX.formatMoney(i.totalAmount)}</td></tr>`).join('')}</tbody>
+                    </table>
+                `;
+        } catch (err) {
+            VeloraX.toast(err.message, 'error');
+        }
+    }
+
+    async function loadStatusAndDaily() {
+        try {
+            const [statusRes, dailyRes] = await Promise.all([
+                VeloraX.request('/api/v1/reports/status-summary'),
+                VeloraX.request('/api/v1/reports/daily-volume')
+            ]);
+            const statuses = statusRes.data || [];
+            const daily = dailyRes.data || [];
+            document.getElementById('statusSummaryBody').innerHTML = `
+                <table class="data-table" style="margin-bottom:14px">
+                    <thead><tr><th>Status</th><th class="num">Count</th><th class="num">Total</th></tr></thead>
+                    <tbody>${statuses.length === 0 ? '<tr><td colspan="3" class="empty-state">No data</td></tr>' : statuses.map(s => `<tr><td><span class="badge badge-${s.status.toLowerCase()}">${s.status}</span></td><td class="num">${s.transactionCount}</td><td class="num mono">${VeloraX.formatMoney(s.totalAmount)}</td></tr>`).join('')}</tbody>
+                </table>
+                <div class="muted" style="margin-bottom:6px">Daily Posted Volume (Last 30 Days)</div>
+                <table class="data-table">
+                    <thead><tr><th>Date</th><th class="num">Posted Count</th><th class="num">Volume</th></tr></thead>
+                    <tbody>${daily.length === 0 ? '<tr><td colspan="3" class="empty-state">No daily volume yet</td></tr>' : daily.slice(-5).map(d => `<tr><td class="mono">${d.date}</td><td class="num">${d.transactionCount}</td><td class="num mono">${VeloraX.formatMoney(d.totalAmount)}</td></tr>`).join('')}</tbody>
+                </table>
+            `;
+        } catch (err) {
+            VeloraX.toast(err.message, 'error');
+        }
+    }
+
+    async function loadReconciliation() {
+        try {
+            const res = await VeloraX.request('/api/v1/reports/reconciliation');
+            const r = res.data;
+            document.getElementById('reconSummary').innerHTML = `
+                <div class="recon-box"><span>Total Accounts</span><strong>${r.totalAccounts}</strong></div>
+                <div class="recon-box"><span>Reconciled</span><strong style="color:#059669">${r.reconciledAccounts}</strong></div>
+                <div class="recon-box"><span>Discrepant</span><strong style="color:${r.discrepantAccounts > 0 ? '#dc2626' : '#059669'}">${r.discrepantAccounts}</strong></div>
+            `;
+            document.getElementById('reconTableBody').innerHTML = (r.accounts || []).map(a => `
+                <tr>
+                    <td class="mono">${VeloraX.esc(a.accountNumber)}</td>
+                    <td>${VeloraX.esc(a.currency)}</td>
+                    <td><span class="badge badge-${a.status.toLowerCase()}">${a.status}</span></td>
+                    <td class="num mono">${VeloraX.formatMoney(a.storedBalance, a.currency)}</td>
+                    <td class="num mono">${VeloraX.formatMoney(a.ledgerBalance, a.currency)}</td>
+                    <td class="num mono">${VeloraX.formatMoney(a.discrepancy, a.currency)}</td>
+                    <td><span class="badge ${a.reconciled ? 'badge-active' : 'badge-frozen'}">${a.reconciled ? 'RECONCILED' : 'MISMATCH'}</span></td>
+                </tr>
+            `).join('');
+        } catch (err) {
+            VeloraX.toast(err.message, 'error');
+        }
+    }
+
+    let cachedAuditLogs = [];
+
+    async function loadAuditLogs() {
+        try {
+            const res = await VeloraX.request('/api/v1/audit-logs?size=50');
+            cachedAuditLogs = res.data.content || [];
+            renderAuditRows();
+        } catch (err) {
+            VeloraX.toast(err.message, 'error');
+        }
+    }
+
+    function renderAuditRows() {
+        const q = document.getElementById('auditActionFilter').value.trim().toLowerCase();
+        const rows = cachedAuditLogs.filter(l => !q
+            || (l.action || '').toLowerCase().includes(q)
+            || (l.entityType || '').toLowerCase().includes(q)
+            || (l.details || '').toLowerCase().includes(q));
+        document.getElementById('auditTableBody').innerHTML = rows.length === 0
+            ? '<tr><td colspan="5" class="empty-state">No matching audit logs found.</td></tr>'
+            : rows.map(l => `
+                <tr>
+                    <td>${VeloraX.formatDate(l.createdAt)}</td>
+                    <td class="mono">${l.actorUserId ?? '—'}</td>
+                    <td><span class="badge badge-type">${VeloraX.esc(l.action)}</span></td>
+                    <td class="mono">${VeloraX.esc(l.entityType)} #${VeloraX.esc(l.entityId)}</td>
+                    <td class="mono muted">${VeloraX.esc(l.details || '—')}</td>
+                </tr>
+            `).join('');
+    }
+</script>
+</body>
+</html>

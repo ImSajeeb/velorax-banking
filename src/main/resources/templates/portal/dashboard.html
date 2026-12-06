@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('Client Dashboard')}"></head>
+<body>
+<div class="app-layout">
+    <div th:replace="~{fragments/layout :: sidebar(${activePage}, ${portalMode})}"></div>
+
+    <main class="main-content">
+        <div th:replace="~{fragments/layout :: topbar(${pageTitle}, ${portalMode})}"></div>
+
+        <div class="content-container">
+            <div id="approvalWaitBanner" class="alert hidden" style="background:var(--vx-amber-soft);color:var(--vx-amber);border:1px solid rgba(217,119,6,0.3);margin-bottom:0">
+                <strong>Waiting for Admin Approval:</strong> Your customer profile is under review. Once an administrator approves your profile, you can request a bank account.
+            </div>
+
+            <div id="suspendedBanner" class="alert alert-error hidden" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:0" onclick="VeloraX.openModal('suspensionModal')">
+                <div>
+                    <strong>Your Profile Is Suspended</strong>
+                    <span style="display:block;font-size:12px">Click here to view the reason for your suspension.</span>
+                </div>
+                <button type="button" class="btn btn-danger btn-xs">View Reason</button>
+            </div>
+
+            <div class="kpi-grid">
+                <div class="kpi-card kpi-highlight">
+                    <div class="kpi-label">My Total Balance</div>
+                    <div class="kpi-value mono" id="kpiTotalBalance">৳ 0.00</div>
+                    <div class="kpi-sub">Personal accounts combined</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">My Active Accounts</div>
+                    <div class="kpi-value" id="kpiActiveAccounts">0</div>
+                    <div class="kpi-sub" id="kpiAccountBreakdown">0 total accounts</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">My Transactions</div>
+                    <div class="kpi-value" id="kpiTxCount">0</div>
+                    <div class="kpi-sub">Deposits, withdrawals &amp; transfers</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Customer Identity</div>
+                    <div class="kpi-value kpi-value-sm" id="kpiCustomerCode">—</div>
+                    <div class="kpi-sub" id="kpiCustomerName">Loading profile...</div>
+                </div>
+            </div>
+
+            <div class="dashboard-grid">
+                <section class="card">
+                    <div class="card-header">
+                        <div>
+                            <h2>My Virtual Account Cards</h2>
+                            <p class="card-sub">Interactive view of your personal Savings and Current accounts</p>
+                        </div>
+                        <div class="btn-group">
+                            <button type="button" class="btn btn-outline btn-sm" id="maskToggleBtn" onclick="toggleMask()">Show Numbers</button>
+                            <a href="/accounts" class="btn btn-primary btn-sm">Manage Accounts</a>
+                        </div>
+                    </div>
+                    <div id="dashboardAccountsList" class="account-cards-grid">
+                        <div class="skeleton" style="height:150px"></div>
+                        <div class="skeleton" style="height:150px"></div>
+                    </div>
+                </section>
+
+                <section class="card">
+                    <div class="card-header">
+                        <div>
+                            <h2>Cashflow Snapshot</h2>
+                            <p class="card-sub">Recent personal inflows vs. outflows</p>
+                        </div>
+                    </div>
+                    <div id="clientCashflowChart" class="chart-container">
+                        <div class="skeleton" style="height:170px"></div>
+                    </div>
+                    <div class="chart-legend">
+                        <span><span class="legend-dot" style="background:#10b981"></span>Inflow (Deposits / Received)</span>
+                        <span><span class="legend-dot" style="background:#ef4444"></span>Outflow (Withdrawals / Sent)</span>
+                    </div>
+                </section>
+            </div>
+
+            <div class="dashboard-grid">
+                <section class="card">
+                    <div class="card-header">
+                        <div>
+                            <h2>My Recent Transactions</h2>
+                            <p class="card-sub">Click Inspect to verify balanced double-entry ledger lines</p>
+                        </div>
+                        <a href="/transactions" class="btn btn-outline btn-sm">Full History</a>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                            <tr>
+                                <th>Reference</th>
+                                <th>Type</th>
+                                <th>From</th>
+                                <th>To</th>
+                                <th class="num">Amount</th>
+                                <th>Status</th>
+                                <th>Ledger</th>
+                            </tr>
+                            </thead>
+                            <tbody id="dashboardTxBody">
+                            <tr><td colspan="7" class="empty-state">Loading transactions...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <section class="card">
+                    <div class="card-header">
+                        <div>
+                            <h2>Quick Banking Actions</h2>
+                            <p class="card-sub">Transaction-safe operations</p>
+                        </div>
+                    </div>
+                    <div class="quick-actions">
+                        <a href="/transactions?tab=deposit" class="action-tile">
+                            <span class="action-badge badge-green">+</span>
+                            <div>
+                                <strong>Deposit Money</strong>
+                                <p>Credit funds into your active account</p>
+                            </div>
+                        </a>
+                        <a href="/transactions?tab=withdrawal" class="action-tile">
+                            <span class="action-badge badge-amber">−</span>
+                            <div>
+                                <strong>Withdraw Money</strong>
+                                <p>Enforces daily &amp; minimum balance rules</p>
+                            </div>
+                        </a>
+                        <a href="/transactions?tab=transfer" class="action-tile">
+                            <span class="action-badge badge-blue">⇄</span>
+                            <div>
+                                <strong>Send Transfer</strong>
+                                <p>Atomic locked account-to-account transfer</p>
+                            </div>
+                        </a>
+                        <a href="/statements" class="action-tile">
+                            <span class="action-badge badge-slate">▤</span>
+                            <div>
+                                <strong>Download Statements</strong>
+                                <p>Running balances in JSON, CSV, and PDF</p>
+                            </div>
+                        </a>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- Suspension Reason Modal -->
+<div id="suspensionModal" class="modal hidden">
+    <div class="modal-backdrop" onclick="VeloraX.closeModal('suspensionModal')"></div>
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <div>
+                <h3>Profile Suspension Details</h3>
+                <p class="muted" id="suspDateText">—</p>
+            </div>
+            <button type="button" class="modal-close" onclick="VeloraX.closeModal('suspensionModal')">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="alert alert-error" style="margin-bottom:14px">
+                <strong>Reason provided by Administrator:</strong>
+                <p id="suspReasonText" style="margin-top:6px">—</p>
+            </div>
+            <p class="muted">While suspended, you cannot open new accounts or make transactions. Please contact your bank administrator to resolve this issue.</p>
+        </div>
+    </div>
+</div>
+
+<div th:replace="~{fragments/layout :: ledgerModal}"></div>
+<div th:replace="~{fragments/layout :: scripts}"></div>
+<script>
+    let cachedAccounts = [];
+    let numbersMasked = true;
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        if (!VeloraX.requireAuth('client')) return;
+        await loadClientDashboard();
+    });
+
+    function toggleMask() {
+        numbersMasked = !numbersMasked;
+        document.getElementById('maskToggleBtn').textContent = numbersMasked ? 'Show Numbers' : 'Hide Numbers';
+        renderAccountCards();
+    }
+
+    function formatAccNum(num) {
+        if (!numbersMasked || !num || num.length < 4) return num;
+        return '•••• ••' + num.slice(-4);
+    }
+
+    function renderAccountCards() {
+        const accList = document.getElementById('dashboardAccountsList');
+        if (cachedAccounts.length === 0) {
+            accList.innerHTML = '<div class="empty-state">You have no bank accounts yet. <a href="/accounts">Open your first account</a>.</div>';
+            return;
+        }
+        accList.innerHTML = cachedAccounts.slice(0, 4).map(a => {
+            const typeClass = a.status === 'FROZEN' ? 'card-frozen' : (a.accountTypeCode === 'CURRENT' ? 'card-current' : '');
+            return `
+                <div class="virtual-card ${typeClass}">
+                    <div class="vc-top">
+                        <span class="vc-chip">${VeloraX.esc(a.accountTypeCode)}</span>
+                        <span class="vc-status">${a.status}</span>
+                    </div>
+                    <div class="vc-balance mono">${VeloraX.formatMoney(a.balance, a.currency)}</div>
+                    <div class="vc-number-row">
+                        <span class="mono">${VeloraX.esc(formatAccNum(a.accountNumber))}</span>
+                        <span>${VeloraX.esc(a.currency)}</span>
+                    </div>
+                    <div class="vc-actions">
+                        <button type="button" class="vc-btn" onclick="VeloraX.copyText('${VeloraX.esc(a.accountNumber)}', 'Account # copied')">Copy #</button>
+                        <a href="/transactions?tab=transfer" class="vc-btn">Transfer</a>
+                        <a href="/statements?accountId=${a.id}" class="vc-btn">Statement</a>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    async function loadClientDashboard() {
+        try {
+            const [accountsRes, txRes] = await Promise.all([
+                VeloraX.request('/api/v1/accounts?mineOnly=true&size=50'),
+                VeloraX.request('/api/v1/transactions/history?mineOnly=true&size=20')
+            ]);
+
+            try {
+                const meProfile = await VeloraX.request('/api/v1/customers/me');
+                const c = meProfile.data;
+                document.getElementById('kpiCustomerCode').textContent = c.customerCode;
+                document.getElementById('kpiCustomerName').textContent = c.firstName + ' ' + c.lastName + ' (' + VeloraX.customerStatusLabel(c.status) + ')';
+                if (c.status === 'INACTIVE') {
+                    document.getElementById('approvalWaitBanner').classList.remove('hidden');
+                } else if (c.status === 'SUSPENDED') {
+                    document.getElementById('suspendedBanner').classList.remove('hidden');
+                    document.getElementById('suspReasonText').textContent = c.suspensionReason || 'No reason provided.';
+                    document.getElementById('suspDateText').textContent = c.suspendedAt
+                        ? 'Suspended on ' + VeloraX.formatDate(c.suspendedAt) + ' UTC'
+                        : 'Status: Suspended';
+                }
+            } catch {
+                const user = VeloraX.getUser();
+                document.getElementById('kpiCustomerCode').textContent = user.username;
+                document.getElementById('kpiCustomerName').textContent = 'No linked customer profile';
+            }
+
+            cachedAccounts = accountsRes.data.content || [];
+            const activeAccounts = cachedAccounts.filter(a => a.status === 'ACTIVE');
+            const totalBalance = cachedAccounts.reduce((sum, a) => sum + Number(a.balance || 0), 0);
+
+            VeloraX.animateValue(document.getElementById('kpiTotalBalance'), totalBalance, true);
+            VeloraX.animateValue(document.getElementById('kpiActiveAccounts'), activeAccounts.length, false);
+            document.getElementById('kpiAccountBreakdown').textContent = cachedAccounts.length + ' total accounts';
+
+            renderAccountCards();
+
+            const txs = txRes.data.content || [];
+            VeloraX.animateValue(document.getElementById('kpiTxCount'), txRes.data.totalElements ?? txs.length, false);
+
+            // Build personal inflow/outflow chart grouped by day
+            const ownSet = new Set(cachedAccounts.map(a => a.accountNumber));
+            const dayMap = new Map();
+            txs.filter(t => t.status === 'POSTED').forEach(t => {
+                const day = (t.createdAt || '').substring(5, 10) || 'Today';
+                if (!dayMap.has(day)) dayMap.set(day, { label: day, value: 0, secondaryValue: 0 });
+                const entry = dayMap.get(day);
+                const amt = Number(t.amount || 0);
+                if (t.type === 'DEPOSIT' || (t.type === 'TRANSFER' && ownSet.has(t.destinationAccountNumber) && !ownSet.has(t.sourceAccountNumber))) {
+                    entry.value += amt;
+                } else {
+                    entry.secondaryValue += amt;
+                }
+            });
+            VeloraX.renderBarChart('clientCashflowChart', Array.from(dayMap.values()).reverse().slice(-7), '#10b981');
+
+            const txBody = document.getElementById('dashboardTxBody');
+            if (txs.length === 0) {
+                txBody.innerHTML = '<tr><td colspan="7" class="empty-state">No personal transactions recorded yet.</td></tr>';
+            } else {
+                txBody.innerHTML = txs.slice(0, 7).map(tx => `
+                    <tr>
+                        <td class="mono">${VeloraX.esc(tx.reference)}</td>
+                        <td><span class="badge badge-type">${tx.type}</span></td>
+                        <td class="mono">${tx.sourceAccountNumber ? VeloraX.esc(tx.sourceAccountNumber) : '—'}</td>
+                        <td class="mono">${tx.destinationAccountNumber ? VeloraX.esc(tx.destinationAccountNumber) : '—'}</td>
+                        <td class="num mono">${VeloraX.formatMoney(tx.amount, tx.currency)}</td>
+                        <td><span class="badge badge-${tx.status.toLowerCase()}">${tx.status}</span></td>
+                        <td><button type="button" class="btn btn-outline btn-xs" onclick="VeloraX.inspectLedger('${VeloraX.esc(tx.reference)}')">Inspect</button></td>
+                    </tr>
+                `).join('');
+            }
+        } catch (err) {
+            VeloraX.toast(err.message || 'Failed to load dashboard', 'error');
+        }
+    }
+</script>
+</body>
+</html>

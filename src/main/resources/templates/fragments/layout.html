@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title th:text="${title} + ' | VeloraX Core Banking'">VeloraX Core Banking</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
+    <link rel="preconnect" href="https://fonts.googleapis.com"/>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"/>
+    <link rel="stylesheet" href="/css/velorax.css"/>
+</head>
+<body>
+
+<aside th:fragment="sidebar(activePage, portalMode)" class="sidebar"
+       th:classappend="${portalMode == 'admin'} ? ' sidebar-admin' : ''" id="appSidebar">
+    <div class="sidebar-brand">
+        <div class="brand-logo" th:classappend="${portalMode == 'admin'} ? ' brand-logo-admin' : ''">VX</div>
+        <div>
+            <div class="brand-name">VeloraX</div>
+            <div class="brand-sub" th:text="${portalMode == 'admin'} ? 'Admin Operations' : 'Client Banking'">Core Banking</div>
+        </div>
+    </div>
+
+    <!-- Workspace Switcher (visible only to ROLE_ADMIN) -->
+    <div class="portal-switcher admin-only hidden">
+        <a href="/dashboard" class="switcher-pill" th:classappend="${portalMode == 'client'} ? ' active'">Client</a>
+        <a href="/admin" class="switcher-pill" th:classappend="${portalMode == 'admin'} ? ' active'">Admin</a>
+    </div>
+
+    <!-- Client Banking Navigation -->
+    <nav class="sidebar-nav" th:if="${portalMode != 'admin'}">
+        <div class="nav-section-label">Personal Banking</div>
+        <a href="/dashboard" class="nav-item" th:classappend="${activePage == 'dashboard'} ? ' active'">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+            Dashboard
+        </a>
+        <a href="/accounts" class="nav-item" th:classappend="${activePage == 'accounts'} ? ' active'">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+            My Accounts
+        </a>
+        <a href="/transactions" class="nav-item" th:classappend="${activePage == 'transactions'} ? ' active'">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3l4 4-4 4"/><path d="M21 7H9"/><path d="M7 21l-4-4 4-4"/><path d="M3 17h12"/></svg>
+            Payments &amp; Transfers
+        </a>
+        <a href="/statements" class="nav-item" th:classappend="${activePage == 'statements'} ? ' active'">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            My Statements
+        </a>
+        <a href="/profile" class="nav-item" th:classappend="${activePage == 'profile'} ? ' active'">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            My Profile
+        </a>
+    </nav>
+
+    <!-- Admin Operations Navigation -->
+    <nav class="sidebar-nav" th:if="${portalMode == 'admin'}">
+        <div class="nav-section-label">Admin Menu</div>
+        <a href="/admin" class="nav-item" th:classappend="${activePage == 'admin-overview'} ? ' active'">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            Overview
+        </a>
+        <a href="/admin/customers" class="nav-item" th:classappend="${activePage == 'admin-customers'} ? ' active'">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            Customers
+        </a>
+        <a href="/admin/accounts" class="nav-item" th:classappend="${activePage == 'admin-accounts'} ? ' active'">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            Accounts
+        </a>
+        <a href="/admin/transactions" class="nav-item" th:classappend="${activePage == 'admin-transactions'} ? ' active'">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            Transactions
+        </a>
+        <a href="/admin/reports" class="nav-item" th:classappend="${activePage == 'admin-reports'} ? ' active'">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>
+            Reports &amp; Logs
+        </a>
+        <div class="nav-divider"></div>
+        <a href="/swagger-ui.html" target="_blank" class="nav-item nav-muted">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Swagger / OpenAPI
+        </a>
+    </nav>
+
+    <div class="sidebar-footer">
+        <div class="user-card">
+            <div class="user-avatar" id="sidebarAvatar">U</div>
+            <div class="user-meta">
+                <div class="user-name" id="sidebarUsername">Loading...</div>
+                <div class="user-roles" id="sidebarRoles">—</div>
+            </div>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm btn-full" onclick="VeloraX.logout()">Sign Out</button>
+    </div>
+</aside>
+
+<header th:fragment="topbar(pageTitle, portalMode)" class="topbar">
+    <div class="topbar-left">
+        <button type="button" class="menu-toggle" onclick="document.getElementById('appSidebar').classList.toggle('open')">☰</button>
+        <div>
+            <div class="topbar-title-row">
+                <h1 class="page-title" th:text="${pageTitle}">Dashboard</h1>
+                <span class="mode-badge"
+                      th:classappend="${portalMode == 'admin'} ? ' mode-admin' : ' mode-client'"
+                      th:text="${portalMode == 'admin'} ? 'ADMIN PORTAL' : 'CLIENT PORTAL'">CLIENT PORTAL</span>
+            </div>
+            <p class="page-tagline">Engineering Trust in Every Transaction</p>
+        </div>
+    </div>
+    <div class="topbar-right">
+        <button type="button" class="theme-toggle" id="themeToggleBtn" onclick="VeloraX.toggleTheme()">☾ Dark</button>
+        <span class="health-pill">
+            <span class="status-dot"></span> Secure JWT
+        </span>
+    </div>
+</header>
+
+<div th:fragment="ledgerModal">
+    <div id="ledgerModal" class="modal hidden">
+        <div class="modal-backdrop" onclick="VeloraX.closeModal('ledgerModal')"></div>
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <div>
+                    <h3>Transaction Breakdown (Debit &amp; Credit)</h3>
+                    <p class="mono" id="ledgerModalRef">—</p>
+                </div>
+                <button type="button" class="modal-close" onclick="VeloraX.closeModal('ledgerModal')">×</button>
+            </div>
+            <div class="modal-body" id="ledgerModalBody">Loading...</div>
+        </div>
+    </div>
+</div>
+
+<div th:fragment="adminGuard">
+    <div id="adminAccessDenied" class="card denied-card hidden">
+        <div class="denied-badge">403 · ACCESS RESTRICTED</div>
+        <h2>Administrator Role Required</h2>
+        <p>This area is strictly restricted to bank administrators (<code>ROLE_ADMIN</code>). Your current session does not carry administrative permissions.</p>
+        <div style="margin-top:16px">
+            <a href="/dashboard" class="btn btn-primary">Return to Client Banking</a>
+        </div>
+    </div>
+</div>
+
+<div th:fragment="scripts">
+    <div id="toastContainer" class="toast-container"></div>
+    <script src="/js/velorax.js"></script>
+</div>
+
+</body>
+</html>

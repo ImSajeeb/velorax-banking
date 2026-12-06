@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('Transaction Monitoring & Reversals')}"></head>
+<body>
+<div class="app-layout">
+    <div th:replace="~{fragments/layout :: sidebar(${activePage}, ${portalMode})}"></div>
+
+    <main class="main-content">
+        <div th:replace="~{fragments/layout :: topbar(${pageTitle}, ${portalMode})}"></div>
+
+        <div class="content-container">
+            <div th:replace="~{fragments/layout :: adminGuard}"></div>
+
+            <div id="adminContent" class="hidden">
+                <section class="card">
+                    <div class="card-header">
+                        <div>
+                            <h2>All Transactions &amp; Reversals</h2>
+                            <p class="card-sub">View every customer transaction, inspect debit/credit details, or reverse a mistake</p>
+                        </div>
+                        <div class="filter-bar">
+                            <input type="text" id="filterAccount" class="mono" placeholder="Account #"/>
+                            <select id="filterType">
+                                <option value="">All Types</option>
+                                <option value="DEPOSIT">DEPOSIT</option>
+                                <option value="WITHDRAWAL">WITHDRAWAL</option>
+                                <option value="TRANSFER">TRANSFER</option>
+                                <option value="REVERSAL">REVERSAL</option>
+                            </select>
+                            <select id="filterStatus">
+                                <option value="">All Statuses</option>
+                                <option value="POSTED">POSTED</option>
+                                <option value="REVERSED">REVERSED</option>
+                                <option value="FAILED">FAILED</option>
+                            </select>
+                            <input type="text" id="filterRef" class="mono" placeholder="TXN-Reference"/>
+                            <button type="button" class="btn btn-outline btn-sm" onclick="loadAllTransactions(0)">Filter</button>
+                        </div>
+                    </div>
+
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                            <tr>
+                                <th>Reference</th>
+                                <th>Type</th>
+                                <th>Source</th>
+                                <th>Destination</th>
+                                <th class="num">Amount</th>
+                                <th>Status</th>
+                                <th>Description</th>
+                                <th>Created (UTC)</th>
+                                <th>Admin Actions</th>
+                            </tr>
+                            </thead>
+                            <tbody id="txHistoryBody">
+                            <tr><td colspan="9" class="empty-state">Loading transactions...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="pagination-bar" id="txPagination"></div>
+                </section>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- Reversal Reason Modal -->
+<div id="reverseModal" class="modal hidden">
+    <div class="modal-backdrop" onclick="VeloraX.closeModal('reverseModal')"></div>
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <div>
+                <h3>Issue Transaction Reversal</h3>
+                <p class="mono" id="revModalRef">—</p>
+            </div>
+            <button type="button" class="modal-close" onclick="VeloraX.closeModal('reverseModal')">×</button>
+        </div>
+        <div class="modal-body">
+            <p class="muted" style="margin-bottom:14px">
+                This will mark the original transaction as <code>REVERSED</code> and post an offsetting <code>REVERSAL</code>
+                transaction with balanced double-entry ledger lines.
+            </p>
+            <form id="reverseForm" class="stack-form">
+                <input type="hidden" id="revRefInput"/>
+                <div class="form-group">
+                    <label for="revReason">Audit Reason</label>
+                    <input type="text" id="revReason" required maxlength="255" placeholder="e.g. Erroneous posting correction"/>
+                </div>
+                <div class="btn-group" style="justify-content:flex-end">
+                    <button type="button" class="btn btn-outline" onclick="VeloraX.closeModal('reverseModal')">Cancel</button>
+                    <button type="submit" class="btn btn-danger">Confirm Reversal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div th:replace="~{fragments/layout :: ledgerModal}"></div>
+<div th:replace="~{fragments/layout :: scripts}"></div>
+<script>
+    let currentPage = 0;
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        if (!VeloraX.requireAuth('admin')) return;
+        document.getElementById('adminContent').classList.remove('hidden');
+        ['filterType', 'filterStatus'].forEach(id =>
+            document.getElementById(id).addEventListener('change', () => loadAllTransactions(0)));
+        document.getElementById('reverseForm').addEventListener('submit', submitReversal);
+        await loadAllTransactions(0);
+    });
+
+    async function loadAllTransactions(page) {
+        currentPage = page;
+        const params = new URLSearchParams({ page: String(page), size: '15' });
+        const acc = document.getElementById('filterAccount').value.trim();
+        const type = document.getElementById('filterType').value;
+        const status = document.getElementById('filterStatus').value;
+        const ref = document.getElementById('filterRef').value.trim();
+        if (acc) params.set('accountNumber', acc);
+        if (type) params.set('type', type);
+        if (status) params.set('status', status);
+        if (ref) params.set('reference', ref);
+
+        try {
+            const res = await VeloraX.request('/api/v1/transactions/history?' + params.toString());
+            const pageData = res.data;
+            const rows = pageData.content || [];
+            const tbody = document.getElementById('txHistoryBody');
+
+            if (rows.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="9" class="empty-state">No matching transactions found.</td></tr>';
+            } else {
+                tbody.innerHTML = rows.map(tx => `
+                    <tr>
+                        <td class="mono">${VeloraX.esc(tx.reference)}</td>
+                        <td><span class="badge badge-type">${tx.type}</span></td>
+                        <td class="mono">${tx.sourceAccountNumber ? VeloraX.esc(tx.sourceAccountNumber) : '—'}</td>
+                        <td class="mono">${tx.destinationAccountNumber ? VeloraX.esc(tx.destinationAccountNumber) : '—'}</td>
+                        <td class="num mono">${VeloraX.formatMoney(tx.amount, tx.currency)}</td>
+                        <td><span class="badge badge-${tx.status.toLowerCase()}">${tx.status}</span></td>
+                        <td>${VeloraX.esc(tx.description || '')}</td>
+                        <td>${VeloraX.formatDate(tx.createdAt)}</td>
+                        <td>
+                            <div class="btn-group">
+                                <button type="button" class="btn btn-outline btn-xs" onclick="VeloraX.inspectLedger('${VeloraX.esc(tx.reference)}')">Ledger</button>
+                                ${tx.status === 'POSTED' && tx.type !== 'REVERSAL'
+                                    ? `<button type="button" class="btn btn-danger btn-xs" onclick="openReverseModal('${VeloraX.esc(tx.reference)}')">Reverse</button>`
+                                    : ''}
+                            </div>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+
+            document.getElementById('txPagination').innerHTML = `
+                <span class="muted">Page ${pageData.page + 1} of ${Math.max(1, pageData.totalPages)} (${pageData.totalElements} records)</span>
+                <div class="btn-group">
+                    <button type="button" class="btn btn-outline btn-xs" ${pageData.page === 0 ? 'disabled' : ''} onclick="loadAllTransactions(${pageData.page - 1})">Previous</button>
+                    <button type="button" class="btn btn-outline btn-xs" ${pageData.last ? 'disabled' : ''} onclick="loadAllTransactions(${pageData.page + 1})">Next</button>
+                </div>
+            `;
+        } catch (err) {
+            VeloraX.toast(err.message, 'error');
+        }
+    }
+
+    function openReverseModal(reference) {
+        document.getElementById('revRefInput').value = reference;
+        document.getElementById('revModalRef').textContent = reference;
+        document.getElementById('revReason').value = '';
+        VeloraX.openModal('reverseModal');
+    }
+
+    async function submitReversal(e) {
+        e.preventDefault();
+        const reference = document.getElementById('revRefInput').value;
+        const reason = document.getElementById('revReason').value.trim();
+        try {
+            const res = await VeloraX.request('/api/v1/transactions/' + encodeURIComponent(reference) + '/reverse', {
+                method: 'POST',
+                body: JSON.stringify({ reason })
+            });
+            VeloraX.closeModal('reverseModal');
+            VeloraX.toast('Transaction reversed: ' + res.data.reference, 'success');
+            await loadAllTransactions(currentPage);
+        } catch (err) {
+            VeloraX.toast(err.message, 'error');
+        }
+    }
+</script>
+</body>
+</html>

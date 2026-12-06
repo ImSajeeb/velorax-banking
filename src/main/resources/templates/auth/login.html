@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('Sign In')}"></head>
+<body class="auth-body">
+<div class="auth-shell">
+    <section class="auth-hero">
+        <div class="brand-pill">VELORAX · CORE BANKING</div>
+        <h1>Engineering Trust in Every Transaction.</h1>
+        <p class="hero-copy">
+            A transaction-safe financial backend powered by Java 21, Spring Boot, MySQL 8,
+            double-entry accounting, pessimistic row locking, and idempotency controls.
+        </p>
+        <div class="hero-features">
+            <div class="feature-item">
+                <strong>Double-Entry Ledger</strong>
+                <span>Every posted transaction balances Total Debit = Total Credit with trigger-enforced immutability.</span>
+            </div>
+            <div class="feature-item">
+                <strong>Concurrency &amp; Deadlock Safety</strong>
+                <span>Deterministic ascending row locks protect deposits, withdrawals, and transfers.</span>
+            </div>
+            <div class="feature-item">
+                <strong>Idempotent Operations</strong>
+                <span>SHA-256 request verification via <code>Idempotency-Key</code> prevents duplicate postings.</span>
+            </div>
+        </div>
+    </section>
+
+    <section class="auth-panel">
+        <div class="auth-card">
+            <div class="auth-card-header">
+                <h2>Sign in to VeloraX</h2>
+                <p>Access your accounts, transfers, ledger audit trail, and statements.</p>
+            </div>
+
+            <div id="authError" class="alert alert-error hidden"></div>
+
+            <form id="loginForm" class="stack-form">
+                <div class="form-group">
+                    <label for="username">Username</label>
+                    <input type="text" id="username" name="username" placeholder="e.g. imsk" required autocomplete="username"/>
+                </div>
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" name="password" placeholder="Enter your password" required autocomplete="current-password"/>
+                </div>
+                <button type="submit" class="btn btn-primary btn-full" id="loginBtn">Sign In</button>
+            </form>
+
+            <div class="auth-footer">
+                <span>New to VeloraX?</span>
+                <a href="/register">Create a customer account</a>
+            </div>
+        </div>
+    </section>
+</div>
+
+<div th:replace="~{fragments/layout :: scripts}"></div>
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        if (VeloraX.getToken()) {
+            window.location.href = VeloraX.getPostLoginRoute();
+            return;
+        }
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('loginBtn');
+            const errEl = document.getElementById('authError');
+            errEl.classList.add('hidden');
+            btn.disabled = true;
+            btn.textContent = 'Signing in...';
+
+            try {
+                const payload = {
+                    username: document.getElementById('username').value.trim(),
+                    password: document.getElementById('password').value
+                };
+                const res = await VeloraX.request('/api/v1/auth/login', {
+                    method: 'POST',
+                    body: JSON.stringify(payload),
+                    skipAuth: true
+                });
+                VeloraX.saveSession(res.data);
+                window.location.href = VeloraX.getPostLoginRoute();
+            } catch (err) {
+                errEl.textContent = err.message || 'Invalid username or password';
+                errEl.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Sign In';
+            }
+        });
+    });
+</script>
+</body>
+</html>

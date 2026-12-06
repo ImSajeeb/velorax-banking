@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('Customers &amp; Approval')}"></head>
+<body>
+<div class="app-layout">
+    <div th:replace="~{fragments/layout :: sidebar(${activePage}, ${portalMode})}"></div>
+
+    <main class="main-content">
+        <div th:replace="~{fragments/layout :: topbar(${pageTitle}, ${portalMode})}"></div>
+
+        <div class="content-container">
+            <div th:replace="~{fragments/layout :: adminGuard}"></div>
+
+            <div id="adminContent" class="hidden" style="display:grid;gap:20px">
+                <div id="pendingBanner" class="alert hidden" style="background:var(--vx-amber-soft);color:var(--vx-amber);border:1px solid rgba(217,119,6,0.3);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:0">
+                    <div>
+                        <strong id="pendingBannerText">0 customers are waiting for approval</strong>
+                        <span style="display:block;font-size:12px">Approve a customer before they or an admin can open a bank account for them.</span>
+                    </div>
+                    <button type="button" class="btn btn-warn btn-sm" onclick="selectStatusFilter('INACTIVE')">Review Waiting Customers</button>
+                </div>
+
+                <section class="card">
+                    <div class="card-header">
+                        <div>
+                            <h2>Customers &amp; Account Approval</h2>
+                            <p class="card-sub">Approve new customers, update details, and open bank accounts directly from here</p>
+                        </div>
+                        <div class="filter-bar">
+                            <input type="text" id="customerQuery" placeholder="Search name, email, code..."/>
+                            <button type="button" class="btn btn-primary btn-sm" onclick="VeloraX.openModal('createCustomerModal')">+ Add Customer</button>
+                        </div>
+                    </div>
+
+                    <div style="margin-bottom:16px">
+                        <div class="tab-bar" id="custStatusTabs">
+                            <button type="button" class="tab-btn active" data-status="">All (<span id="countAll">0</span>)</button>
+                            <button type="button" class="tab-btn" data-status="INACTIVE">Waiting Approval (<span id="countPending">0</span>)</button>
+                            <button type="button" class="tab-btn" data-status="ACTIVE">Approved (<span id="countActive">0</span>)</button>
+                            <button type="button" class="tab-btn" data-status="SUSPENDED">Suspended (<span id="countSuspended">0</span>)</button>
+                        </div>
+                    </div>
+
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Customer ID</th>
+                                <th>Full Name</th>
+                                <th>Email</th>
+                                <th>Phone</th>
+                                <th>National ID</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                            </thead>
+                            <tbody id="customersTableBody">
+                            <tr><td colspan="8" class="empty-state">Loading customers...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- Create Customer Modal -->
+<div id="createCustomerModal" class="modal hidden">
+    <div class="modal-backdrop" onclick="VeloraX.closeModal('createCustomerModal')"></div>
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <h3>Add New Customer</h3>
+            <button type="button" class="modal-close" onclick="VeloraX.closeModal('createCustomerModal')">×</button>
+        </div>
+        <div class="modal-body">
+            <form id="createCustomerForm" class="stack-form">
+                <div class="form-grid-2">
+                    <div class="form-group"><label>First Name</label><input type="text" id="cFirstName" required/></div>
+                    <div class="form-group"><label>Last Name</label><input type="text" id="cLastName" required/></div>
+                </div>
+                <div class="form-grid-2">
+                    <div class="form-group"><label>Email</label><input type="email" id="cEmail" required/></div>
+                    <div class="form-group"><label>Phone</label><input type="text" id="cPhone" required/></div>
+                </div>
+                <div class="form-grid-2">
+                    <div class="form-group"><label>National ID</label><input type="text" id="cNationalId" required/></div>
+                    <div class="form-group"><label>Date of Birth</label><input type="date" id="cDob" required/></div>
+                </div>
+                <div class="form-group"><label>Address</label><input type="text" id="cAddress"/></div>
+                <button type="submit" class="btn btn-primary btn-full">Save Customer</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Customer Modal -->
+<div id="editCustomerModal" class="modal hidden">
+    <div class="modal-backdrop" onclick="VeloraX.closeModal('editCustomerModal')"></div>
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <div>
+                <h3>Edit Customer Details</h3>
+                <p class="mono" id="editCustCode">—</p>
+            </div>
+            <button type="button" class="modal-close" onclick="VeloraX.closeModal('editCustomerModal')">×</button>
+        </div>
+        <div class="modal-body">
+            <form id="editCustomerForm" class="stack-form">
+                <input type="hidden" id="eId"/>
+                <div class="form-grid-2">
+                    <div class="form-group"><label>First Name</label><input type="text" id="eFirstName" required maxlength="80"/></div>
+                    <div class="form-group"><label>Last Name</label><input type="text" id="eLastName" required maxlength="80"/></div>
+                </div>
+                <div class="form-grid-2">
+                    <div class="form-group"><label>Email</label><input type="email" id="eEmail" required maxlength="150"/></div>
+                    <div class="form-group"><label>Phone</label><input type="text" id="ePhone" required maxlength="25"/></div>
+                </div>
+                <div class="form-group"><label>Address</label><input type="text" id="eAddress" maxlength="255"/></div>
+                <div class="btn-group" style="justify-content:flex-end">
+                    <button type="button" class="btn btn-outline" onclick="VeloraX.closeModal('editCustomerModal')">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Open Account for Customer Modal -->
+<div id="openAccountForCustomerModal" class="modal hidden">
+    <div class="modal-backdrop" onclick="VeloraX.closeModal('openAccountForCustomerModal')"></div>
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <div>
+                <h3>Open Bank Account</h3>
+                <p class="muted" id="openAccCustLabel">—</p>
+            </div>
+            <button type="button" class="modal-close" onclick="VeloraX.closeModal('openAccountForCustomerModal')">×</button>
+        </div>
+        <div class="modal-body">
+            <form id="openAccForCustForm" class="stack-form">
+                <input type="hidden" id="openAccCustId"/>
+                <div class="form-group">
+                    <label for="openAccType">Account Type</label>
+                    <select id="openAccType" required>
+                        <option value="SAVINGS">Savings Account (Min Balance: ৳500)</option>
+                        <option value="CURRENT">Current Account (Min Balance: ৳0)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="openAccCurrency">Currency</label>
+                    <input type="text" id="openAccCurrency" value="BDT" maxlength="3" required/>
+                </div>
+                <div class="btn-group" style="justify-content:flex-end">
+                    <button type="button" class="btn btn-outline" onclick="VeloraX.closeModal('openAccountForCustomerModal')">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Open Account</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Customer Account Summary Modal -->
+<div id="customerSummaryModal" class="modal hidden">
+    <div class="modal-backdrop" onclick="VeloraX.closeModal('customerSummaryModal')"></div>
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <div>
+                <h3>Customer Accounts</h3>
+                <p class="muted" id="custSumSubtitle">—</p>
+            </div>
+            <button type="button" class="modal-close" onclick="VeloraX.closeModal('customerSummaryModal')">×</button>
+        </div>
+        <div class="modal-body" id="custSumBody">Loading...</div>
+    </div>
+</div>
+
+<!-- Suspend Customer Reason Modal -->
+<div id="suspendCustomerModal" class="modal hidden">
+    <div class="modal-backdrop" onclick="VeloraX.closeModal('suspendCustomerModal')"></div>
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <div>
+                <h3>Suspend Customer Profile</h3>
+                <p class="muted" id="suspendCustLabel">—</p>
+            </div>
+            <button type="button" class="modal-close" onclick="VeloraX.closeModal('suspendCustomerModal')">×</button>
+        </div>
+        <div class="modal-body">
+            <p class="muted" style="margin-bottom:14px">
+                The customer will see a suspension notice on their home dashboard and can click it to read the reason you enter below.
+            </p>
+            <form id="suspendCustomerForm" class="stack-form">
+                <input type="hidden" id="suspendCustId"/>
+                <div class="form-group">
+                    <label for="suspendReason">Reason for Suspension</label>
+                    <input type="text" id="suspendReason" maxlength="255" required placeholder="e.g. Unusual account activity under verification"/>
+                </div>
+                <div class="btn-group" style="justify-content:flex-end">
+                    <button type="button" class="btn btn-outline" onclick="VeloraX.closeModal('suspendCustomerModal')">Cancel</button>
+                    <button type="submit" class="btn btn-danger">Suspend Customer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div th:replace="~{fragments/layout :: scripts}"></div>
+<script>
+    let searchTimer;
+    let allCustomers = [];
+    let customersById = {};
+    let activeStatusFilter = '';
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        if (!VeloraX.requireAuth('admin')) return;
+        document.getElementById('adminContent').classList.remove('hidden');
+
+        document.getElementById('createCustomerForm').addEventListener('submit', createCustomer);
+        document.getElementById('editCustomerForm').addEventListener('submit', saveEditedCustomer);
+        document.getElementById('openAccForCustForm').addEventListener('submit', submitOpenAccountForCustomer);
+        document.getElementById('suspendCustomerForm').addEventListener('submit', submitSuspendCustomer);
+        document.getElementById('customerQuery').addEventListener('input', () => {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(loadCustomers, 250);
+        });
+        document.querySelectorAll('#custStatusTabs .tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => selectStatusFilter(btn.dataset.status));
+        });
+
+        await loadCustomers();
+    });
+
+    function selectStatusFilter(status) {
+        activeStatusFilter = status;
+        document.querySelectorAll('#custStatusTabs .tab-btn').forEach(b =>
+            b.classList.toggle('active', b.dataset.status === status));
+        renderCustomersTable();
+    }
+
+    async function loadCustomers() {
+        const query = document.getElementById('customerQuery').value.trim();
+        const url = '/api/v1/customers?size=100' + (query ? '&query=' + encodeURIComponent(query) : '');
+        try {
+            const res = await VeloraX.request(url);
+            allCustomers = res.data.content || [];
+            customersById = Object.fromEntries(allCustomers.map(c => [c.id, c]));
+
+            const pendingCount = allCustomers.filter(c => c.status === 'INACTIVE').length;
+            const activeCount = allCustomers.filter(c => c.status === 'ACTIVE').length;
+            const suspendedCount = allCustomers.filter(c => c.status === 'SUSPENDED').length;
+
+            document.getElementById('countAll').textContent = allCustomers.length;
+            document.getElementById('countPending').textContent = pendingCount;
+            document.getElementById('countActive').textContent = activeCount;
+            document.getElementById('countSuspended').textContent = suspendedCount;
+
+            const banner = document.getElementById('pendingBanner');
+            if (pendingCount > 0) {
+                document.getElementById('pendingBannerText').textContent =
+                    pendingCount + (pendingCount === 1 ? ' customer is' : ' customers are') + ' waiting for approval';
+                banner.classList.remove('hidden');
+            } else {
+                banner.classList.add('hidden');
+            }
+
+            renderCustomersTable();
+        } catch (err) {
+            VeloraX.toast(err.message, 'error');
+        }
+    }
+
+    function renderCustomersTable() {
+        const list = activeStatusFilter
+            ? allCustomers.filter(c => c.status === activeStatusFilter)
+            : allCustomers;
+
+        const tbody = document.getElementById('customersTableBody');
+        if (list.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="8" class="empty-state">No customers match this filter.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = list.map(c => `
+            <tr>
+                <td>${c.id}</td>
+                <td class="mono">${VeloraX.esc(c.customerCode)}</td>
+                <td><strong>${VeloraX.esc(c.firstName)} ${VeloraX.esc(c.lastName)}</strong></td>
+                <td>${VeloraX.esc(c.email)}</td>
+                <td class="mono">${VeloraX.esc(c.phone)}</td>
+                <td class="mono">${VeloraX.esc(c.nationalId)}</td>
+                <td>
+                    <span class="badge badge-${c.status.toLowerCase()}">${VeloraX.customerStatusLabel(c.status)}</span>
+                    ${c.status === 'SUSPENDED' && c.suspensionReason ? `<div class="muted" style="margin-top:3px;max-width:190px">${VeloraX.esc(c.suspensionReason)}</div>` : ''}
+                </td>
+                <td>
+                    <div class="btn-group">
+                        ${c.status === 'INACTIVE'
+                            ? `<button type="button" class="btn btn-success btn-xs" onclick="setCustomerStatus(${c.id}, 'ACTIVE')">Approve</button>`
+                            : ''}
+                        ${c.status === 'ACTIVE'
+                            ? `<button type="button" class="btn btn-primary btn-xs" onclick="openAccountModal(${c.id})">+ Open Account</button>`
+                            : ''}
+                        <button type="button" class="btn btn-outline btn-xs" onclick="viewCustomerAccounts(${c.id}, '${VeloraX.esc(c.firstName + ' ' + c.lastName)}')">View Accounts</button>
+                        <button type="button" class="btn btn-outline btn-xs" onclick="openEditCustomer(${c.id})">Edit</button>
+                        ${c.status === 'SUSPENDED'
+                            ? `<button type="button" class="btn btn-success btn-xs" onclick="setCustomerStatus(${c.id}, 'ACTIVE')">Reactivate</button>`
+                            : ''}
+                        ${c.status !== 'SUSPENDED'
+                            ? `<button type="button" class="btn btn-warn btn-xs" onclick="openSuspendModal(${c.id})">Suspend</button>`
+                            : ''}
+                    </div>
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    function openAccountModal(customerId) {
+        const c = customersById[customerId];
+        if (!c) return;
+        document.getElementById('openAccCustId').value = c.id;
+        document.getElementById('openAccCustLabel').textContent =
+            c.firstName + ' ' + c.lastName + ' (' + c.customerCode + ')';
+        VeloraX.openModal('openAccountForCustomerModal');
+    }
+
+    async function submitOpenAccountForCustomer(e) {
+        e.preventDefault();
+        try {
+            const res = await VeloraX.request('/api/v1/accounts', {
+                method: 'POST',
+                body: JSON.stringify({
+                    customerId: Number(document.getElementById('openAccCustId').value),
+                    accountTypeCode: document.getElementById('openAccType').value,
+                    currency: document.getElementById('openAccCurrency').value.trim().toUpperCase()
+                })
+            });
+            VeloraX.closeModal('openAccountForCustomerModal');
+            VeloraX.toast('Bank account opened: ' + res.data.accountNumber, 'success');
+        } catch (err) {
+            VeloraX.toast(err.message, 'error');
+        }
+    }
+
+    function openEditCustomer(id) {
+        const c = customersById[id];
+        if (!c) return;
+        document.getElementById('eId').value = c.id;
+        document.getElementById('editCustCode').textContent = c.customerCode;
+        document.getElementById('eFirstName').value = c.firstName;
+        document.getElementById('eLastName').value = c.lastName;
+        document.getElementById('eEmail').value = c.email;
+        document.getElementById('ePhone').value = c.phone;
+        document.getElementById('eAddress').value = c.address || '';
+        VeloraX.openModal('editCustomerModal');
+    }
+
+    async function saveEditedCustomer(e) {
+        e.preventDefault();
+        const id = document.getElementById('eId').value;
+        try {
+            await VeloraX.request('/api/v1/customers/' + id, {
+                method: 'PUT',
+                body: JSON.stringify({
+                    firstName: document.getElementById('eFirstName').value.trim(),
+                    lastName: document.getElementById('eLastName').value.trim(),
+                    email: document.getElementById('eEmail').value.trim(),
+                    phone: document.getElementById('ePhone').value.trim(),
+                    address: document.getElementById('eAddress').value.trim() || null
+                })
+            });
+            VeloraX.closeModal('editCustomerModal');
+            VeloraX.toast('Customer details saved', 'success');
+            await loadCustomers();
+        } catch (err) {
+            VeloraX.toast(err.message, 'error');
+        }
+    }
+
+    async function viewCustomerAccounts(customerId, name) {
+        VeloraX.openModal('customerSummaryModal');
+        document.getElementById('custSumSubtitle').textContent = name + ' (Customer #' + customerId + ')';
+        const body = document.getElementById('custSumBody');
+        body.innerHTML = '<div class="skeleton" style="height:80px"></div>';
+        try {
+            const res = await VeloraX.request('/api/v1/reports/customer-accounts/' + customerId);
+            const items = res.data || [];
+            if (items.length === 0) {
+                body.innerHTML = '<div class="empty-state">This customer has no bank accounts yet.</div>';
+                return;
+            }
+            body.innerHTML = `
+                <table class="data-table">
+                    <thead><tr><th>Account #</th><th>Type</th><th class="num">Balance</th><th class="num">Ledger</th><th>Status</th></tr></thead>
+                    <tbody>
+                        ${items.map(i => `
+                            <tr>
+                                <td class="mono">${VeloraX.esc(i.accountNumber)}</td>
+                                <td>${VeloraX.esc(i.accountTypeCode)}</td>
+                                <td class="num mono">${VeloraX.formatMoney(i.storedBalance, i.currency)}</td>
+                                <td class="num mono">${VeloraX.formatMoney(i.ledgerBalance, i.currency)}</td>
+                                <td><span class="badge badge-${i.status.toLowerCase()}">${i.status}</span></td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        } catch (err) {
+            body.innerHTML = '<div class="alert alert-error">' + VeloraX.esc(err.message) + '</div>';
+        }
+    }
+
+    async function createCustomer(e) {
+        e.preventDefault();
+        try {
+            await VeloraX.request('/api/v1/customers', {
+                method: 'POST',
+                body: JSON.stringify({
+                    firstName: document.getElementById('cFirstName').value.trim(),
+                    lastName: document.getElementById('cLastName').value.trim(),
+                    email: document.getElementById('cEmail').value.trim(),
+                    phone: document.getElementById('cPhone').value.trim(),
+                    nationalId: document.getElementById('cNationalId').value.trim(),
+                    dateOfBirth: document.getElementById('cDob').value,
+                    address: document.getElementById('cAddress').value.trim() || null
+                })
+            });
+            VeloraX.closeModal('createCustomerModal');
+            document.getElementById('createCustomerForm').reset();
+            VeloraX.toast('Customer added and approved', 'success');
+            await loadCustomers();
+        } catch (err) {
+            VeloraX.toast(err.message || 'Could not add customer', 'error');
+        }
+    }
+
+    function openSuspendModal(id) {
+        const c = customersById[id];
+        if (!c) return;
+        document.getElementById('suspendCustId').value = c.id;
+        document.getElementById('suspendCustLabel').textContent =
+            c.firstName + ' ' + c.lastName + ' (' + c.customerCode + ')';
+        document.getElementById('suspendReason').value = '';
+        VeloraX.openModal('suspendCustomerModal');
+    }
+
+    async function submitSuspendCustomer(e) {
+        e.preventDefault();
+        const id = document.getElementById('suspendCustId').value;
+        const reason = document.getElementById('suspendReason').value.trim();
+        await setCustomerStatus(id, 'SUSPENDED', reason);
+        VeloraX.closeModal('suspendCustomerModal');
+    }
+
+    async function setCustomerStatus(id, status, reason = null) {
+        try {
+            await VeloraX.request('/api/v1/customers/' + id + '/status', {
+                method: 'PATCH',
+                body: JSON.stringify({ status, reason })
+            });
+            VeloraX.toast('Customer updated to: ' + VeloraX.customerStatusLabel(status), 'success');
+            await loadCustomers();
+        } catch (err) {
+            VeloraX.toast(err.message, 'error');
+        }
+    }
+</script>
+</body>
+</html>

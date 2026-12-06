@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('Accounts, Requests &amp; Deleted Archive')}"></head>
+<body>
+<div class="app-layout">
+    <div th:replace="~{fragments/layout :: sidebar(${activePage}, ${portalMode})}"></div>
+
+    <main class="main-content">
+        <div th:replace="~{fragments/layout :: topbar(${pageTitle}, ${portalMode})}"></div>
+
+        <div class="content-container">
+            <div th:replace="~{fragments/layout :: adminGuard}"></div>
+
+            <div id="adminContent" class="hidden" style="display:grid;gap:20px">
+                <div id="pendingRequestsBanner" class="alert hidden" style="background:var(--vx-amber-soft);color:var(--vx-amber);border:1px solid rgba(217,119,6,0.3);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:0">
+                    <div>
+                        <strong id="pendingReqBannerText">0 new account requests waiting for approval</strong>
+                        <span style="display:block;font-size:12px">Customers cannot open a new account until you approve their request.</span>
+                    </div>
+                    <button type="button" class="btn btn-warn btn-sm" onclick="switchAccountTab('requests')">Review Requests</button>
+                </div>
+
+                <section class="card">
+                    <div class="card-header">
+                        <div>
+                            <h2>Open Account for Approved Customer</h2>
+                            <p class="card-sub">Only approved customers can open an account. Need to approve someone? Go to <a href="/admin/customers">Customers</a>.</p>
+                        </div>
+                    </div>
+                    <form id="adminOpenAccForm" class="inline-form">
+                        <div class="form-group">
+                            <label for="customerId">Approved Customer</label>
+                            <select id="customerId" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label for="accountTypeCode">Account Type</label>
+                            <select id="accountTypeCode" required>
+                                <option value="SAVINGS">Savings Account</option>
+                                <option value="CURRENT">Current Account</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="currency">Currency</label>
+                            <input type="text" id="currency" value="BDT" maxlength="3" required/>
+                        </div>
+                        <div>
+                            <button type="submit" class="btn btn-primary" id="adminOpenAccBtn">Open Account</button>
+                        </div>
+                    </form>
+                </section>
+
+                <section class="card">
+                    <div class="card-header">
+                        <div>
+                            <h2>All Bank Accounts, Requests &amp; Deleted Archive</h2>
+                            <p class="card-sub">Approve account requests, manage active accounts, or restore deleted accounts</p>
+                        </div>
+                        <div class="filter-bar">
+                            <input type="text" id="adminAccountFilter" placeholder="Search account # or customer..."/>
+                            <div class="tab-bar" id="adminAccTabs">
+                                <button type="button" class="tab-btn active" data-tab="active">Active &amp; Frozen (<span id="activeAccCount">0</span>)</button>
+                                <button type="button" class="tab-btn" data-tab="requests">Account Requests (<span id="pendingReqCount">0</span>)</button>
+                                <button type="button" class="tab-btn" data-tab="deleted">Deleted Accounts (<span id="deletedAccCount">0</span>)</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="activeAccountsPanel" class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Account #</th>
+                                <th>Customer</th>
+                                <th>Type</th>
+                                <th>Ledger Code</th>
+                                <th class="num">Balance</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                            </thead>
+                            <tbody id="accountsTableBody">
+                            <tr><td colspan="8" class="empty-state">Loading accounts...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div id="requestsPanel" class="table-wrap hidden">
+                        <table class="data-table">
+                            <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Customer</th>
+                                <th>Type</th>
+                                <th>Currency</th>
+                                <th>Customer Note</th>
+                                <th>Status</th>
+                                <th>Requested On (UTC)</th>
+                                <th>Review / Account #</th>
+                                <th>Actions</th>
+                            </tr>
+                            </thead>
+                            <tbody id="requestsTableBody">
+                            <tr><td colspan="9" class="empty-state">No account requests yet.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div id="deletedAccountsPanel" class="table-wrap hidden">
+                        <table class="data-table">
+                            <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Account #</th>
+                                <th>Customer</th>
+                                <th>Type</th>
+                                <th class="num">Saved Balance</th>
+                                <th>Status</th>
+                                <th>Deleted On (UTC)</th>
+                                <th>Reason</th>
+                                <th>Actions</th>
+                            </tr>
+                            </thead>
+                            <tbody id="deletedAccountsTableBody">
+                            <tr><td colspan="9" class="empty-state">No deleted accounts.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- Balance Check Modal -->
+<div id="balanceModal" class="modal hidden">
+    <div class="modal-backdrop" onclick="VeloraX.closeModal('balanceModal')"></div>
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <div>
+                <h3>Balance Check</h3>
+                <p class="mono" id="balanceModalAcc">—</p>
+            </div>
+            <button type="button" class="modal-close" onclick="VeloraX.closeModal('balanceModal')">×</button>
+        </div>
+        <div class="modal-body" id="balanceModalBody">Loading...</div>
+    </div>
+</div>
+
+<!-- Delete Account Modal -->
+<div id="deleteAccountModal" class="modal hidden">
+    <div class="modal-backdrop" onclick="VeloraX.closeModal('deleteAccountModal')"></div>
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <div>
+                <h3>Delete Account (Safe Archive)</h3>
+                <p class="mono" id="deleteModalAcc">—</p>
+            </div>
+            <button type="button" class="modal-close" onclick="VeloraX.closeModal('deleteAccountModal')">×</button>
+        </div>
+        <div class="modal-body">
+            <p class="muted" style="margin-bottom:14px">
+                The customer will not see or use this account anymore, but all data and transaction records stay safe.
+                Only an Admin can restore it later.
+            </p>
+            <form id="deleteAccountForm" class="stack-form">
+                <input type="hidden" id="deleteAccountId"/>
+                <div class="form-group">
+                    <label for="deleteReason">Reason for Deletion</label>
+                    <input type="text" id="deleteReason" maxlength="255" required placeholder="e.g. Account closed by admin / customer request"/>
+                </div>
+                <div class="btn-group" style="justify-content:flex-end">
+                    <button type="button" class="btn btn-outline" onclick="VeloraX.closeModal('deleteAccountModal')">Cancel</button>
+                    <button type="submit" class="btn btn-danger">Move to Deleted Accounts</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Reject Account Request Modal -->
+<div id="rejectRequestModal" class="modal hidden">
+    <div class="modal-backdrop" onclick="VeloraX.closeModal('rejectRequestModal')"></div>
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <div>
+                <h3>Reject Account Request</h3>
+                <p class="muted" id="rejectReqLabel">—</p>
+            </div>
+            <button type="button" class="modal-close" onclick="VeloraX.closeModal('rejectRequestModal')">×</button>
+        </div>
+        <div class="modal-body">
+            <form id="rejectRequestForm" class="stack-form">
+                <input type="hidden" id="rejectReqId"/>
+                <div class="form-group">
+                    <label for="rejectReqNote">Reason for Rejection</label>
+                    <input type="text" id="rejectReqNote" maxlength="255" required placeholder="e.g. Incomplete verification details"/>
+                </div>
+                <div class="btn-group" style="justify-content:flex-end">
+                    <button type="button" class="btn btn-outline" onclick="VeloraX.closeModal('rejectRequestModal')">Cancel</button>
+                    <button type="submit" class="btn btn-danger">Reject Request</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Confirmation Modal -->
+<div id="confirmActionModal" class="modal hidden">
+    <div class="modal-backdrop" onclick="VeloraX.closeModal('confirmActionModal')"></div>
+    <div class="modal-dialog">
+        <div class="modal-header">
+            <h3 id="confirmModalTitle">Confirm</h3>
+            <button type="button" class="modal-close" onclick="VeloraX.closeModal('confirmActionModal')">×</button>
+        </div>
+        <div class="modal-body">
+            <p id="confirmModalMessage" style="margin-bottom:18px"></p>
+            <div class="btn-group" style="justify-content:flex-end">
+                <button type="button" class="btn btn-outline" onclick="VeloraX.closeModal('confirmActionModal')">Cancel</button>
+                <button type="button" class="btn btn-primary" id="confirmModalBtn">Confirm</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div th:replace="~{fragments/layout :: scripts}"></div>
+<script>
+    let allManagedAccounts = [];
+    let allDeletedAccounts = [];
+    let allAccountRequests = [];
+    let pendingConfirmCallback = null;
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        if (!VeloraX.requireAuth('admin')) return;
+        document.getElementById('adminContent').classList.remove('hidden');
+
+        initAccountTabs();
+        document.getElementById('adminOpenAccForm').addEventListener('submit', openForCustomer);
+        document.getElementById('deleteAccountForm').addEventListener('submit', submitSoftDelete);
+        document.getElementById('rejectRequestForm').addEventListener('submit', submitRejectRequest);
+        document.getElementById('adminAccountFilter').addEventListener('input', renderFilteredTables);
+        document.getElementById('confirmModalBtn').addEventListener('click', async () => {
+            if (pendingConfirmCallback) {
+                const fn = pendingConfirmCallback;
+                pendingConfirmCallback = null;
+                VeloraX.closeModal('confirmActionModal');
+                await fn();
+            }
+        });
+
+        await Promise.all([loadCustomerDropdown(), refreshAllAccountLists()]);
+    });
+
+    function initAccountTabs() {
+        document.querySelectorAll('#adminAccTabs .tab-btn').forEach(btn =>
+            btn.addEventListener('click', () => switchAccountTab(btn.dataset.tab)));
+    }
+
+    function switchAccountTab(tab) {
+        document.querySelectorAll('#adminAccTabs .tab-btn').forEach(b =>
+            b.classList.toggle('active', b.dataset.tab === tab));
+        document.getElementById('activeAccountsPanel').classList.toggle('hidden', tab !== 'active');
+        document.getElementById('requestsPanel').classList.toggle('hidden', tab !== 'requests');
+        document.getElementById('deletedAccountsPanel').classList.toggle('hidden', tab !== 'deleted');
+    }
+
+    async function loadCustomerDropdown() {
+        const res = await VeloraX.request('/api/v1/customers?status=ACTIVE&size=100');
+        const list = res.data.content || [];
+        const sel = document.getElementById('customerId');
+        const btn = document.getElementById('adminOpenAccBtn');
+        if (list.length === 0) {
+            sel.innerHTML = '<option value="">No approved customers yet (approve one in Customers)</option>';
+            btn.disabled = true;
+        } else {
+            btn.disabled = false;
+            sel.innerHTML = list.map(c =>
+                `<option value="${c.id}">#${c.id} · ${VeloraX.esc(c.firstName + ' ' + c.lastName)} (${VeloraX.esc(c.customerCode)})</option>`
+            ).join('');
+        }
+    }
+
+    async function openForCustomer(e) {
+        e.preventDefault();
+        try {
+            const res = await VeloraX.request('/api/v1/accounts', {
+                method: 'POST',
+                body: JSON.stringify({
+                    customerId: Number(document.getElementById('customerId').value),
+                    accountTypeCode: document.getElementById('accountTypeCode').value,
+                    currency: document.getElementById('currency').value.trim().toUpperCase()
+                })
+            });
+            VeloraX.toast('Account opened: ' + res.data.accountNumber, 'success');
+            await refreshAllAccountLists();
+        } catch (err) {
+            VeloraX.toast(err.message, 'error');
+        }
+    }
+
+    async function refreshAllAccountLists() {
+        try {
+            const [activeRes, deletedRes, reqRes] = await Promise.all([
+                VeloraX.request('/api/v1/accounts?size=100'),
+                VeloraX.request('/api/v1/accounts/deleted?size=100'),
+                VeloraX.request('/api/v1/account-requests?size=100')
+            ]);
+            allManagedAccounts = activeRes.data.content || [];
+            allDeletedAccounts = deletedRes.data.content || [];
+            allAccountRequests = reqRes.data.content || [];
+
+            const pendingReqs = allAccountRequests.filter(r => r.status === 'PENDING').length;
+            document.getElementById('activeAccCount').textContent = allManagedAccounts.length;
+            document.getElementById('deletedAccCount').textContent = allDeletedAccounts.length;
+            document.getElementById('pendingReqCount').textContent = pendingReqs;
+
+            const banner = document.getElementById('pendingRequestsBanner');
+            if (pendingReqs > 0) {
+                document.getElementById('pendingReqBannerText').textContent =
+                    pendingReqs + (pendingReqs === 1 ? ' new account request is' : ' new account requests are') + ' waiting for approval';
+                banner.classList.remove('hidden');
+            } else {
+                banner.classList.add('hidden');
+            }
+
+            renderFilteredTables();
+        } catch (err) {
+            VeloraX.toast(err.message, 'error');
+        }
+    }
+
+    function renderFilteredTables() {
+        const q = document.getElementById('adminAccountFilter').value.trim().toLowerCase();
+        const matches = (a) => !q
+            || (a.accountNumber || '').toLowerCase().includes(q)
+            || (a.customerName || '').toLowerCase().includes(q)
+            || (a.customerCode || '').toLowerCase().includes(q);
+
+        const activeList = allManagedAccounts.filter(matches);
+        const tbody = document.getElementById('accountsTableBody');
+        if (activeList.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="8" class="empty-state">No accounts match your search.</td></tr>';
+        } else {
+            tbody.innerHTML = activeList.map(a => `
+                <tr>
+                    <td>${a.id}</td>
+                    <td class="mono"><strong>${VeloraX.esc(a.accountNumber)}</strong></td>
+                    <td>${VeloraX.esc(a.customerName)}<br/><span class="muted mono">${VeloraX.esc(a.customerCode)}</span></td>
+                    <td>${VeloraX.esc(a.accountTypeCode)}</td>
+                    <td class="mono muted">${VeloraX.esc(a.ledgerAccountCode)}</td>
+                    <td class="num mono"><strong>${VeloraX.formatMoney(a.balance, a.currency)}</strong></td>
+                    <td><span class="badge badge-${a.status.toLowerCase()}">${a.status}</span></td>
+                    <td>
+                        <div class="btn-group">
+                            <button type="button" class="btn btn-outline btn-xs" onclick="checkBalance(${a.id})">Check Balance</button>
+                            ${a.status !== 'CLOSED' ? `
+                                ${a.status === 'ACTIVE'
+                                    ? `<button type="button" class="btn btn-warn btn-xs" onclick="confirmStatusChange(${a.id}, '${VeloraX.esc(a.accountNumber)}', 'FROZEN')">Freeze</button>`
+                                    : `<button type="button" class="btn btn-success btn-xs" onclick="confirmStatusChange(${a.id}, '${VeloraX.esc(a.accountNumber)}', 'ACTIVE')">Unfreeze</button>`}
+                                <button type="button" class="btn btn-outline btn-xs" onclick="confirmStatusChange(${a.id}, '${VeloraX.esc(a.accountNumber)}', 'CLOSED')">Close</button>
+                            ` : ''}
+                            <button type="button" class="btn btn-danger btn-xs" onclick="openDeleteModal(${a.id}, '${VeloraX.esc(a.accountNumber)}')">Delete</button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        const reqList = allAccountRequests.filter(r => !q
+            || (r.customerName || '').toLowerCase().includes(q)
+            || (r.customerCode || '').toLowerCase().includes(q)
+            || (r.createdAccountNumber || '').toLowerCase().includes(q));
+        const reqBody = document.getElementById('requestsTableBody');
+        const statusLabels = { PENDING: 'Waiting Approval', APPROVED: 'Approved', REJECTED: 'Rejected' };
+        const statusClass = { PENDING: 'frozen', APPROVED: 'active', REJECTED: 'closed' };
+        if (reqList.length === 0) {
+            reqBody.innerHTML = '<tr><td colspan="9" class="empty-state">No account requests found.</td></tr>';
+        } else {
+            reqBody.innerHTML = reqList.map(r => `
+                <tr>
+                    <td>${r.id}</td>
+                    <td>${VeloraX.esc(r.customerName)}<br/><span class="muted mono">${VeloraX.esc(r.customerCode)}</span></td>
+                    <td>${VeloraX.esc(r.accountTypeCode)}</td>
+                    <td>${VeloraX.esc(r.currency)}</td>
+                    <td>${VeloraX.esc(r.note || '—')}</td>
+                    <td><span class="badge badge-${statusClass[r.status] || 'type'}">${statusLabels[r.status] || r.status}</span></td>
+                    <td>${VeloraX.formatDate(r.createdAt)}</td>
+                    <td>${r.createdAccountNumber ? `<strong class="mono">${VeloraX.esc(r.createdAccountNumber)}</strong>` : VeloraX.esc(r.reviewNote || '—')}</td>
+                    <td>
+                        ${r.status === 'PENDING' ? `
+                            <div class="btn-group">
+                                <button type="button" class="btn btn-success btn-xs" onclick="approveAccountRequest(${r.id})">Approve &amp; Open</button>
+                                <button type="button" class="btn btn-danger btn-xs" onclick="openRejectModal(${r.id}, '${VeloraX.esc(r.customerName)}')">Reject</button>
+                            </div>
+                        ` : '<span class="muted">Reviewed</span>'}
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        const deletedList = allDeletedAccounts.filter(matches);
+        const delBody = document.getElementById('deletedAccountsTableBody');
+        if (deletedList.length === 0) {
+            delBody.innerHTML = '<tr><td colspan="9" class="empty-state">No deleted accounts yet.</td></tr>';
+        } else {
+            delBody.innerHTML = deletedList.map(a => `
+                <tr>
+                    <td>${a.id}</td>
+                    <td class="mono"><strong>${VeloraX.esc(a.accountNumber)}</strong></td>
+                    <td>${VeloraX.esc(a.customerName)}<br/><span class="muted mono">${VeloraX.esc(a.customerCode)}</span></td>
+                    <td>${VeloraX.esc(a.accountTypeCode)}</td>
+                    <td class="num mono">${VeloraX.formatMoney(a.balance, a.currency)}</td>
+                    <td><span class="badge badge-${a.status.toLowerCase()}">${a.status}</span></td>
+                    <td>${VeloraX.formatDate(a.deletedAt)}</td>
+                    <td>${VeloraX.esc(a.deletionReason || '—')}</td>
+                    <td>
+                        <div class="btn-group">
+                            <button type="button" class="btn btn-outline btn-xs" onclick="checkBalance(${a.id})">Check Balance</button>
+                            <button type="button" class="btn btn-success btn-xs" onclick="confirmRecover(${a.id}, '${VeloraX.esc(a.accountNumber)}')">Restore</button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+    }
+
+    async function approveAccountRequest(id) {
+        try {
+            const res = await VeloraX.request('/api/v1/account-requests/' + id + '/approve', {
+                method: 'POST',
+                body: JSON.stringify({ reviewNote: 'Approved by administrator' })
+            });
+            VeloraX.toast('Approved! Opened account ' + res.data.createdAccountNumber, 'success');
+            await refreshAllAccountLists();
+        } catch (err) {
+            VeloraX.toast(err.message, 'error');
+        }
+    }
+
+    function openRejectModal(id, customerName) {
+        document.getElementById('rejectReqId').value = id;
+        document.getElementById('rejectReqLabel').textContent = 'Request #' + id + ' · ' + customerName;
+        document.getElementById('rejectReqNote').value = '';
+        VeloraX.openModal('rejectRequestModal');
+    }
+
+    async function submitRejectRequest(e) {
+        e.preventDefault();
+        const id = document.getElementById('rejectReqId').value;
+        const reviewNote = document.getElementById('rejectReqNote').value.trim();
+        try {
+            await VeloraX.request('/api/v1/account-requests/' + id + '/reject', {
+                method: 'POST',
+                body: JSON.stringify({ reviewNote })
+            });
+            VeloraX.closeModal('rejectRequestModal');
+            VeloraX.toast('Account request rejected', 'success');
+            await refreshAllAccountLists();
+        } catch (err) {
+            VeloraX.toast(err.message, 'error');
+        }
+    }
+
+    function openDeleteModal(id, accountNumber) {
+        document.getElementById('deleteAccountId').value = id;
+        document.getElementById('deleteModalAcc').textContent = 'Account ' + accountNumber + ' (#' + id + ')';
+        document.getElementById('deleteReason').value = '';
+        VeloraX.openModal('deleteAccountModal');
+    }
+
+    async function submitSoftDelete(e) {
+        e.preventDefault();
+        const id = document.getElementById('deleteAccountId').value;
+        const reason = document.getElementById('deleteReason').value.trim();
+        try {
+            await VeloraX.request('/api/v1/accounts/' + id, {
+                method: 'DELETE',
+                body: JSON.stringify({ reason })
+            });
+            VeloraX.closeModal('deleteAccountModal');
+            VeloraX.toast('Account moved to Deleted Accounts (can be restored by Admin)', 'success');
+            await refreshAllAccountLists();
+        } catch (err) {
+            VeloraX.toast(err.message, 'error');
+        }
+    }
+
+    function confirmRecover(id, accountNumber) {
+        openConfirm(
+            'Restore Deleted Account',
+            'Restore account ' + accountNumber + '? It will appear in the customer\'s account list again with its saved balance and history.',
+            'Restore Account',
+            'btn-success',
+            async () => {
+                try {
+                    await VeloraX.request('/api/v1/accounts/' + id + '/recover', { method: 'POST' });
+                    VeloraX.toast('Account ' + accountNumber + ' restored', 'success');
+                    await refreshAllAccountLists();
+                } catch (err) {
+                    VeloraX.toast(err.message, 'error');
+                }
+            }
+        );
+    }
+
+    function confirmStatusChange(id, accountNumber, status) {
+        openConfirm(
+            'Update Account Status',
+            'Change status of account ' + accountNumber + ' to ' + status + '?',
+            'Confirm',
+            status === 'CLOSED' ? 'btn-danger' : 'btn-primary',
+            async () => {
+                try {
+                    await VeloraX.request('/api/v1/accounts/' + id + '/status', {
+                        method: 'PATCH',
+                        body: JSON.stringify({ status })
+                    });
+                    VeloraX.toast('Account status changed to ' + status, 'success');
+                    await refreshAllAccountLists();
+                } catch (err) {
+                    VeloraX.toast(err.message, 'error');
+                }
+            }
+        );
+    }
+
+    function openConfirm(title, message, btnText, btnClass, onConfirm) {
+        document.getElementById('confirmModalTitle').textContent = title;
+        document.getElementById('confirmModalMessage').textContent = message;
+        const btn = document.getElementById('confirmModalBtn');
+        btn.textContent = btnText;
+        btn.className = 'btn ' + btnClass;
+        pendingConfirmCallback = onConfirm;
+        VeloraX.openModal('confirmActionModal');
+    }
+
+    async function checkBalance(accountId) {
+        VeloraX.openModal('balanceModal');
+        document.getElementById('balanceModalAcc').textContent = 'Account #' + accountId;
+        document.getElementById('balanceModalBody').innerHTML = '<div class="skeleton" style="height:80px"></div>';
+        try {
+            const res = await VeloraX.request('/api/v1/accounts/' + accountId + '/balance');
+            const b = res.data;
+            document.getElementById('balanceModalAcc').textContent = b.accountNumber + ' (' + b.currency + ')';
+            document.getElementById('balanceModalBody').innerHTML = `
+                <div class="recon-grid">
+                    <div class="recon-box"><span>Account Balance</span><strong class="mono">${VeloraX.formatMoney(b.storedBalance, b.currency)}</strong></div>
+                    <div class="recon-box"><span>Ledger Total</span><strong class="mono">${VeloraX.formatMoney(b.ledgerBalance, b.currency)}</strong></div>
+                    <div class="recon-box"><span>Difference</span><strong class="mono">${VeloraX.formatMoney(b.discrepancy, b.currency)}</strong></div>
+                    <div class="recon-box"><span>Result</span><span class="badge ${b.reconciled ? 'badge-active' : 'badge-frozen'}">${b.reconciled ? 'MATCHED' : 'MISMATCH'}</span></div>
+                </div>
+            `;
+        } catch (err) {
+            document.getElementById('balanceModalBody').innerHTML = '<div class="alert alert-error">' + VeloraX.esc(err.message) + '</div>';
+        }
+    }
+</script>
+</body>
+</html>

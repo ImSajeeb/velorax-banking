@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('My Profile')}"></head>
+<body>
+<div class="app-layout">
+    <div th:replace="~{fragments/layout :: sidebar(${activePage}, ${portalMode})}"></div>
+
+    <main class="main-content">
+        <div th:replace="~{fragments/layout :: topbar(${pageTitle}, ${portalMode})}"></div>
+
+        <div class="content-container">
+            <section class="card" style="max-width:740px">
+                <div class="card-header">
+                    <div>
+                        <h2>Customer Profile &amp; Contact Information</h2>
+                        <p class="card-sub">Keep your personal banking details up to date</p>
+                    </div>
+                    <span class="badge badge-active" id="profileStatusBadge">—</span>
+                </div>
+
+                <div class="recon-grid" style="margin-bottom:20px">
+                    <div class="recon-box"><span>Customer Code</span><strong class="mono" id="pCustomerCode">—</strong></div>
+                    <div class="recon-box"><span>National ID</span><strong class="mono" id="pNationalId">—</strong></div>
+                    <div class="recon-box"><span>Date of Birth</span><strong class="mono" id="pDob">—</strong></div>
+                </div>
+
+                <form id="profileForm" class="stack-form">
+                    <input type="hidden" id="pId"/>
+                    <div class="form-grid-2">
+                        <div class="form-group">
+                            <label for="pFirstName">First Name</label>
+                            <input type="text" id="pFirstName" required maxlength="80"/>
+                        </div>
+                        <div class="form-group">
+                            <label for="pLastName">Last Name</label>
+                            <input type="text" id="pLastName" required maxlength="80"/>
+                        </div>
+                    </div>
+                    <div class="form-grid-2">
+                        <div class="form-group">
+                            <label for="pEmail">Email Address</label>
+                            <input type="email" id="pEmail" required maxlength="150"/>
+                        </div>
+                        <div class="form-group">
+                            <label for="pPhone">Phone Number</label>
+                            <input type="text" id="pPhone" required maxlength="25"/>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="pAddress">Residential Address</label>
+                        <input type="text" id="pAddress" maxlength="255"/>
+                    </div>
+                    <div>
+                        <button type="submit" class="btn btn-primary" id="saveProfileBtn">Save Profile Changes</button>
+                    </div>
+                </form>
+            </section>
+        </div>
+    </main>
+</div>
+
+<div th:replace="~{fragments/layout :: scripts}"></div>
+<script>
+    document.addEventListener('DOMContentLoaded', async () => {
+        if (!VeloraX.requireAuth('client')) return;
+        await loadProfile();
+
+        document.getElementById('profileForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('pId').value;
+            if (!id) return;
+            const btn = document.getElementById('saveProfileBtn');
+            btn.disabled = true;
+            try {
+                const res = await VeloraX.request('/api/v1/customers/' + id, {
+                    method: 'PUT',
+                    body: JSON.stringify({
+                        firstName: document.getElementById('pFirstName').value.trim(),
+                        lastName: document.getElementById('pLastName').value.trim(),
+                        email: document.getElementById('pEmail').value.trim(),
+                        phone: document.getElementById('pPhone').value.trim(),
+                        address: document.getElementById('pAddress').value.trim() || null
+                    })
+                });
+                VeloraX.toast('Profile updated successfully', 'success');
+                applyProfile(res.data);
+            } catch (err) {
+                VeloraX.toast(err.message || 'Failed to update profile', 'error');
+            } finally {
+                btn.disabled = false;
+            }
+        });
+    });
+
+    async function loadProfile() {
+        try {
+            const res = await VeloraX.request('/api/v1/customers/me');
+            applyProfile(res.data);
+        } catch (err) {
+            VeloraX.toast(err.message || 'No linked customer profile found', 'error');
+        }
+    }
+
+    function applyProfile(c) {
+        document.getElementById('pId').value = c.id;
+        document.getElementById('pCustomerCode').textContent = c.customerCode;
+        document.getElementById('pNationalId').textContent = c.nationalId;
+        document.getElementById('pDob').textContent = c.dateOfBirth;
+        document.getElementById('profileStatusBadge').textContent = c.status;
+        document.getElementById('pFirstName').value = c.firstName;
+        document.getElementById('pLastName').value = c.lastName;
+        document.getElementById('pEmail').value = c.email;
+        document.getElementById('pPhone').value = c.phone;
+        document.getElementById('pAddress').value = c.address || '';
+    }
+</script>
+</body>
+</html>

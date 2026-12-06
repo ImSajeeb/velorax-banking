@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('Payments & Transfers')}"></head>
+<body>
+<div class="app-layout">
+    <div th:replace="~{fragments/layout :: sidebar(${activePage}, ${portalMode})}"></div>
+
+    <main class="main-content">
+        <div th:replace="~{fragments/layout :: topbar(${pageTitle}, ${portalMode})}"></div>
+
+        <div class="content-container">
+            <section class="card">
+                <div class="card-header">
+                    <div>
+                        <h2>Deposit, Withdraw &amp; Transfer</h2>
+                        <p class="card-sub">Use your own active accounts safely with automatic duplicate protection</p>
+                    </div>
+                    <div class="tab-bar" id="txTabs">
+                        <button type="button" class="tab-btn active" data-tab="deposit">Deposit</button>
+                        <button type="button" class="tab-btn" data-tab="withdrawal">Withdraw</button>
+                        <button type="button" class="tab-btn" data-tab="transfer">Send Money</button>
+                    </div>
+                </div>
+
+                <div class="idempotency-bar">
+                    <div class="form-group idemp-input-group">
+                        <label for="idempotencyKey">Request ID (Prevents Duplicate Payments)</label>
+                        <input type="text" id="idempotencyKey" class="mono" required/>
+                    </div>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="regenerateIdempKey()">New ID</button>
+                    <span class="muted">If you retry with the same Request ID, you won't be charged twice.</span>
+                </div>
+
+                <form id="depositForm" class="tx-panel stack-form">
+                    <div class="form-grid-3">
+                        <div class="form-group">
+                            <label for="depAccount">My Account</label>
+                            <select id="depAccount" class="account-select" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label for="depAmount">Amount (BDT)</label>
+                            <input type="number" id="depAmount" step="0.01" min="0.01" placeholder="10000.00" required/>
+                        </div>
+                        <div class="form-group">
+                            <label for="depDesc">Description</label>
+                            <input type="text" id="depDesc" maxlength="255" placeholder="Cash deposit"/>
+                        </div>
+                    </div>
+                    <div class="balance-preview" id="depPreview">Enter an amount to preview projected account balance.</div>
+                    <div>
+                        <button type="submit" class="btn btn-primary">Post Deposit</button>
+                    </div>
+                </form>
+
+                <form id="withdrawalForm" class="tx-panel stack-form hidden">
+                    <div class="form-grid-3">
+                        <div class="form-group">
+                            <label for="wdAccount">My Account</label>
+                            <select id="wdAccount" class="account-select" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label for="wdAmount">Amount (BDT)</label>
+                            <input type="number" id="wdAmount" step="0.01" min="0.01" placeholder="3000.00" required/>
+                        </div>
+                        <div class="form-group">
+                            <label for="wdDesc">Description</label>
+                            <input type="text" id="wdDesc" maxlength="255" placeholder="Cash withdrawal"/>
+                        </div>
+                    </div>
+                    <div class="balance-preview" id="wdPreview">Enter an amount to preview remaining balance.</div>
+                    <div>
+                        <button type="submit" class="btn btn-warn">Post Withdrawal</button>
+                    </div>
+                </form>
+
+                <form id="transferForm" class="tx-panel stack-form hidden">
+                    <div class="form-grid-2">
+                        <div class="form-group">
+                            <label for="trFrom">From My Account</label>
+                            <select id="trFrom" class="account-select" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label for="trTo">Recipient Account Number</label>
+                            <input type="text" id="trTo" class="mono" placeholder="10xxxxxxxx" required/>
+                            <div id="ownDestChips" class="btn-group" style="margin-top:4px"></div>
+                        </div>
+                    </div>
+                    <div class="form-grid-2">
+                        <div class="form-group">
+                            <label for="trAmount">Amount (BDT)</label>
+                            <input type="number" id="trAmount" step="0.01" min="0.01" placeholder="5000.00" required/>
+                        </div>
+                        <div class="form-group">
+                            <label for="trDesc">Description</label>
+                            <input type="text" id="trDesc" maxlength="255" placeholder="Personal fund transfer"/>
+                        </div>
+                    </div>
+                    <div class="balance-preview" id="trPreview">Enter an amount to preview sender balance after transfer.</div>
+                    <div>
+                        <button type="submit" class="btn btn-primary">Send Funds</button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="card">
+                <div class="card-header">
+                    <div>
+                        <h2>My Transaction History</h2>
+                        <p class="card-sub">Live filters across your personal deposits, withdrawals, and transfers</p>
+                    </div>
+                    <div class="filter-bar">
+                        <input type="text" id="filterAccount" class="mono" placeholder="Account #"/>
+                        <select id="filterType">
+                            <option value="">All Types</option>
+                            <option value="DEPOSIT">DEPOSIT</option>
+                            <option value="WITHDRAWAL">WITHDRAWAL</option>
+                            <option value="TRANSFER">TRANSFER</option>
+                            <option value="REVERSAL">REVERSAL</option>
+                        </select>
+                        <select id="filterStatus">
+                            <option value="">All Statuses</option>
+                            <option value="POSTED">POSTED</option>
+                            <option value="REVERSED">REVERSED</option>
+                            <option value="FAILED">FAILED</option>
+                        </select>
+                        <input type="text" id="filterRef" class="mono" placeholder="TXN-Reference"/>
+                        <button type="button" class="btn btn-outline btn-sm" onclick="loadHistory(0)">Filter</button>
+                    </div>
+                </div>
+
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th>Reference</th>
+                            <th>Type</th>
+                            <th>Source</th>
+                            <th>Destination</th>
+                            <th class="num">Amount</th>
+                            <th>Status</th>
+                            <th>Description</th>
+                            <th>Created (UTC)</th>
+                            <th>Ledger</th>
+                        </tr>
+                        </thead>
+                        <tbody id="txHistoryBody">
+                        <tr><td colspan="9" class="empty-state">Loading transactions...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="pagination-bar" id="txPagination"></div>
+            </section>
+        </div>
+    </main>
+</div>
+
+<div th:replace="~{fragments/layout :: ledgerModal}"></div>
+<div th:replace="~{fragments/layout :: scripts}"></div>
+<script>
+    let myAccountsByNumber = {};
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        if (!VeloraX.requireAuth('client')) return;
+        regenerateIdempKey();
+        initTabs();
+        await Promise.all([populateMyAccountSelects(), loadHistory(0)]);
+
+        ['depAccount', 'depAmount'].forEach(id => document.getElementById(id).addEventListener('input', updatePreviews));
+        ['wdAccount', 'wdAmount'].forEach(id => document.getElementById(id).addEventListener('input', updatePreviews));
+        ['trFrom', 'trAmount'].forEach(id => document.getElementById(id).addEventListener('input', () => {
+            updatePreviews();
+            renderOwnRecipientChips();
+        }));
+
+        ['filterType', 'filterStatus'].forEach(id =>
+            document.getElementById(id).addEventListener('change', () => loadHistory(0)));
+
+        document.getElementById('depositForm').addEventListener('submit', (e) => submitTx(e, '/api/v1/transactions/deposit', () => ({
+            accountNumber: document.getElementById('depAccount').value,
+            amount: Number(document.getElementById('depAmount').value),
+            currency: 'BDT',
+            description: document.getElementById('depDesc').value.trim() || null
+        })));
+
+        document.getElementById('withdrawalForm').addEventListener('submit', (e) => submitTx(e, '/api/v1/transactions/withdrawal', () => ({
+            accountNumber: document.getElementById('wdAccount').value,
+            amount: Number(document.getElementById('wdAmount').value),
+            currency: 'BDT',
+            description: document.getElementById('wdDesc').value.trim() || null
+        })));
+
+        document.getElementById('transferForm').addEventListener('submit', (e) => submitTx(e, '/api/v1/transactions/transfer', () => ({
+            fromAccount: document.getElementById('trFrom').value,
+            toAccount: document.getElementById('trTo').value.trim(),
+            amount: Number(document.getElementById('trAmount').value),
+            currency: 'BDT',
+            description: document.getElementById('trDesc').value.trim() || null
+        })));
+    });
+
+    function regenerateIdempKey() {
+        document.getElementById('idempotencyKey').value = 'vx-' + crypto.randomUUID();
+    }
+
+    function initTabs() {
+        const params = new URLSearchParams(window.location.search);
+        const initialTab = params.get('tab') || 'deposit';
+        const buttons = document.querySelectorAll('#txTabs .tab-btn');
+        const switchTab = (name) => {
+            buttons.forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+            document.getElementById('depositForm').classList.toggle('hidden', name !== 'deposit');
+            document.getElementById('withdrawalForm').classList.toggle('hidden', name !== 'withdrawal');
+            document.getElementById('transferForm').classList.toggle('hidden', name !== 'transfer');
+            updatePreviews();
+        };
+        buttons.forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+        switchTab(initialTab);
+    }
+
+    function updatePreviews() {
+        renderPreview('depAccount', 'depAmount', 'depPreview', 1);
+        renderPreview('wdAccount', 'wdAmount', 'wdPreview', -1);
+        renderPreview('trFrom', 'trAmount', 'trPreview', -1);
+    }
+
+    function renderPreview(accElId, amtElId, previewElId, sign) {
+        const accNum = document.getElementById(accElId)?.value;
+        const amt = Number(document.getElementById(amtElId)?.value || 0);
+        const box = document.getElementById(previewElId);
+        const acc = myAccountsByNumber[accNum];
+        if (!box || !acc) return;
+
+        const current = Number(acc.balance || 0);
+        const projected = current + sign * (amt > 0 ? amt : 0);
+        const minBal = acc.accountTypeCode === 'SAVINGS' ? 500 : 0;
+        const isWarn = sign < 0 && amt > 0 && projected < minBal;
+
+        box.classList.toggle('preview-warn', isWarn);
+        box.innerHTML = `
+            <span>Current Balance: <strong class="mono">${VeloraX.formatMoney(current, acc.currency)}</strong></span>
+            <span>Balance After: <strong class="mono">${VeloraX.formatMoney(projected, acc.currency)}</strong>${isWarn ? ' (Below minimum ' + VeloraX.formatMoney(minBal, acc.currency) + ')' : ''}</span>
+        `;
+    }
+
+    async function populateMyAccountSelects() {
+        try {
+            const res = await VeloraX.request('/api/v1/accounts?mineOnly=true&size=100');
+            const accounts = (res.data.content || []).filter(a => a.status === 'ACTIVE');
+            myAccountsByNumber = Object.fromEntries(accounts.map(a => [a.accountNumber, a]));
+            const options = accounts.length === 0
+                ? '<option value="">No active personal accounts</option>'
+                : accounts.map(a => `<option value="${VeloraX.esc(a.accountNumber)}">${VeloraX.esc(a.accountNumber)} (${VeloraX.esc(a.accountTypeCode)} · ${VeloraX.formatMoney(a.balance, a.currency)})</option>`).join('');
+            document.querySelectorAll('.account-select').forEach(sel => sel.innerHTML = options);
+            updatePreviews();
+            renderOwnRecipientChips();
+        } catch (err) {
+            VeloraX.toast(err.message || 'Failed to load accounts', 'error');
+        }
+    }
+
+    function renderOwnRecipientChips() {
+        const container = document.getElementById('ownDestChips');
+        const fromVal = document.getElementById('trFrom')?.value;
+        if (!container) return;
+        const others = Object.values(myAccountsByNumber).filter(a => a.accountNumber !== fromVal);
+        if (others.length === 0) {
+            container.innerHTML = '';
+            return;
+        }
+        container.innerHTML = '<span class="muted" style="align-self:center">Own:</span>' + others.map(a =>
+            `<button type="button" class="btn btn-outline btn-xs" onclick="document.getElementById('trTo').value='${VeloraX.esc(a.accountNumber)}'">${VeloraX.esc(a.accountNumber)} (${VeloraX.esc(a.accountTypeCode)})</button>`
+        ).join('');
+    }
+
+    async function submitTx(e, url, payloadBuilder) {
+        e.preventDefault();
+        const key = document.getElementById('idempotencyKey').value.trim();
+        try {
+            const res = await VeloraX.request(url, {
+                method: 'POST',
+                headers: { 'Idempotency-Key': key },
+                body: JSON.stringify(payloadBuilder())
+            });
+            VeloraX.toast(res.message + ' (' + res.data.reference + ')', 'success');
+            await Promise.all([populateMyAccountSelects(), loadHistory(0)]);
+        } catch (err) {
+            VeloraX.toast(err.message || 'Transaction failed', 'error');
+        }
+    }
+
+    async function loadHistory(page) {
+        const params = new URLSearchParams({ mineOnly: 'true', page: String(page), size: '12' });
+        const acc = document.getElementById('filterAccount').value.trim();
+        const type = document.getElementById('filterType').value;
+        const status = document.getElementById('filterStatus').value;
+        const ref = document.getElementById('filterRef').value.trim();
+        if (acc) params.set('accountNumber', acc);
+        if (type) params.set('type', type);
+        if (status) params.set('status', status);
+        if (ref) params.set('reference', ref);
+
+        try {
+            const res = await VeloraX.request('/api/v1/transactions/history?' + params.toString());
+            const pageData = res.data;
+            const rows = pageData.content || [];
+            const tbody = document.getElementById('txHistoryBody');
+
+            if (rows.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="9" class="empty-state">No matching personal transactions found.</td></tr>';
+            } else {
+                tbody.innerHTML = rows.map(tx => `
+                    <tr>
+                        <td class="mono">${VeloraX.esc(tx.reference)}</td>
+                        <td><span class="badge badge-type">${tx.type}</span></td>
+                        <td class="mono">${tx.sourceAccountNumber ? VeloraX.esc(tx.sourceAccountNumber) : '—'}</td>
+                        <td class="mono">${tx.destinationAccountNumber ? VeloraX.esc(tx.destinationAccountNumber) : '—'}</td>
+                        <td class="num mono">${VeloraX.formatMoney(tx.amount, tx.currency)}</td>
+                        <td><span class="badge badge-${tx.status.toLowerCase()}">${tx.status}</span></td>
+                        <td>${VeloraX.esc(tx.description || '')}</td>
+                        <td>${VeloraX.formatDate(tx.createdAt)}</td>
+                        <td><button type="button" class="btn btn-outline btn-xs" onclick="VeloraX.inspectLedger('${VeloraX.esc(tx.reference)}')">Inspect</button></td>
+                    </tr>
+                `).join('');
+            }
+
+            document.getElementById('txPagination').innerHTML = `
+                <span class="muted">Page ${pageData.page + 1} of ${Math.max(1, pageData.totalPages)} (${pageData.totalElements} records)</span>
+                <div class="btn-group">
+                    <button type="button" class="btn btn-outline btn-xs" ${pageData.page === 0 ? 'disabled' : ''} onclick="loadHistory(${pageData.page - 1})">Previous</button>
+                    <button type="button" class="btn btn-outline btn-xs" ${pageData.last ? 'disabled' : ''} onclick="loadHistory(${pageData.page + 1})">Next</button>
+                </div>
+            `;
+        } catch (err) {
+            VeloraX.toast(err.message || 'Failed to load history', 'error');
+        }
+    }
+</script>
+</body>
+</html>

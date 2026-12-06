@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('Register')}"></head>
+<body class="auth-body">
+<div class="auth-shell">
+    <section class="auth-hero">
+        <div class="brand-pill">VELORAX · CUSTOMER ONBOARDING</div>
+        <h1>Open Your Core Banking Profile.</h1>
+        <p class="hero-copy">
+            Register once to create your authenticated banking identity and customer profile,
+            open Savings or Current accounts, and transact with real-time double-entry verification.
+        </p>
+    </section>
+
+    <section class="auth-panel">
+        <div class="auth-card auth-card-wide">
+            <div class="auth-card-header">
+                <h2>Create Customer Account</h2>
+                <p>All fields are validated against core banking uniqueness and KYC constraints.</p>
+            </div>
+
+            <div id="registerError" class="alert alert-error hidden"></div>
+
+            <form id="registerForm" class="stack-form">
+                <div class="form-grid-2">
+                    <div class="form-group">
+                        <label for="username">Username</label>
+                        <input type="text" id="username" required minlength="3" maxlength="50" placeholder="johndoe"/>
+                    </div>
+                    <div class="form-group">
+                        <label for="password">Password (min 8 chars)</label>
+                        <input type="password" id="password" required minlength="8" maxlength="100" placeholder="StrongPass123!"/>
+                    </div>
+                </div>
+                <div class="form-grid-2">
+                    <div class="form-group">
+                        <label for="firstName">First Name</label>
+                        <input type="text" id="firstName" required maxlength="80" placeholder="Sajeeb"/>
+                    </div>
+                    <div class="form-group">
+                        <label for="lastName">Last Name</label>
+                        <input type="text" id="lastName" required maxlength="80" placeholder="Khan"/>
+                    </div>
+                </div>
+                <div class="form-grid-2">
+                    <div class="form-group">
+                        <label for="email">Email Address</label>
+                        <input type="email" id="email" required maxlength="150" placeholder="name@example.com"/>
+                    </div>
+                    <div class="form-group">
+                        <label for="phone">Phone Number</label>
+                        <input type="text" id="phone" required maxlength="25" placeholder="+8801711000000"/>
+                    </div>
+                </div>
+                <div class="form-grid-2">
+                    <div class="form-group">
+                        <label for="nationalId">National ID</label>
+                        <input type="text" id="nationalId" required maxlength="50" placeholder="NID-199800001"/>
+                    </div>
+                    <div class="form-group">
+                        <label for="dateOfBirth">Date of Birth</label>
+                        <input type="date" id="dateOfBirth" required/>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="address">Address (optional)</label>
+                    <input type="text" id="address" maxlength="255" placeholder="Dhaka, Bangladesh"/>
+                </div>
+                <button type="submit" class="btn btn-primary btn-full" id="registerBtn">Create Account</button>
+            </form>
+
+            <div class="auth-footer">
+                <span>Already have an account?</span>
+                <a href="/login">Sign in here</a>
+            </div>
+        </div>
+    </section>
+</div>
+
+<div th:replace="~{fragments/layout :: scripts}"></div>
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        document.getElementById('registerForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('registerBtn');
+            const errEl = document.getElementById('registerError');
+            errEl.classList.add('hidden');
+            btn.disabled = true;
+            btn.textContent = 'Creating account...';
+
+            try {
+                const payload = {
+                    username: document.getElementById('username').value.trim(),
+                    password: document.getElementById('password').value,
+                    firstName: document.getElementById('firstName').value.trim(),
+                    lastName: document.getElementById('lastName').value.trim(),
+                    email: document.getElementById('email').value.trim(),
+                    phone: document.getElementById('phone').value.trim(),
+                    nationalId: document.getElementById('nationalId').value.trim(),
+                    dateOfBirth: document.getElementById('dateOfBirth').value,
+                    address: document.getElementById('address').value.trim() || null
+                };
+                const res = await VeloraX.request('/api/v1/auth/register', {
+                    method: 'POST',
+                    body: JSON.stringify(payload),
+                    skipAuth: true
+                });
+                VeloraX.saveSession(res.data);
+                window.location.href = '/dashboard';
+            } catch (err) {
+                errEl.textContent = err.message || 'Registration failed';
+                errEl.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Create Account';
+            }
+        });
+    });
+</script>
+</body>
+</html>
