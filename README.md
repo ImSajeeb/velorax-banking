@@ -68,6 +68,18 @@ VeloraX includes a built-in **Thymeleaf** web interface styled with a **Light / 
 
 ---
 
+## Screenshots
+
+| Sign In | Client Dashboard |
+| :---: | :---: |
+| ![VeloraX Sign In](docs/screenshots/login-page.jpg) | ![Client Dashboard](docs/screenshots/client-dashboard.jpg) |
+
+**Admin Operations Overview**
+
+![Admin Operations Overview](docs/screenshots/admin-overview.jpg)
+
+---
+
 ## Tech Stack
 
 | Layer | Technology |
@@ -89,7 +101,8 @@ VeloraX includes a built-in **Thymeleaf** web interface styled with a **Light / 
 ├── docker-compose.yml
 ├── pom.xml
 ├── docs/
-│   └── architecture-and-erd.md
+│   ├── architecture-and-erd.md
+│   └── screenshots/
 ├── postman/
 │   └── VeloraX-Core-Banking.postman_collection.json
 └── src/

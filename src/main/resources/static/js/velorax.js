@@ -228,8 +228,12 @@ const VeloraX = (() => {
         const hasSecondary = items.some(i => i.secondaryValue !== undefined);
 
         const bars = items.map((item, idx) => {
-            const xBase = idx * slotW + slotW * 0.18;
-            const barW = hasSecondary ? Math.max(8, slotW * 0.28) : Math.max(12, slotW * 0.56);
+            const barW = hasSecondary
+                ? Math.min(34, Math.max(8, slotW * 0.28))
+                : Math.min(48, Math.max(10, slotW * 0.56));
+            const gap = 4;
+            const groupW = hasSecondary ? (barW * 2 + gap) : barW;
+            const xBase = idx * slotW + (slotW - groupW) / 2;
             const h1 = Math.max(3, (Number(item.value || 0) / maxVal) * chartH);
             const y1 = height - padBottom - h1;
 
@@ -237,7 +241,7 @@ const VeloraX = (() => {
             if (hasSecondary) {
                 const h2 = Math.max(3, (Number(item.secondaryValue || 0) / maxVal) * chartH);
                 const y2 = height - padBottom - h2;
-                secondarySvg = `<rect x="${xBase + barW + 3}" y="${y2}" width="${barW}" height="${h2}" rx="4" fill="#ef4444" opacity="0.88">
+                secondarySvg = `<rect x="${xBase + barW + gap}" y="${y2}" width="${barW}" height="${h2}" rx="4" fill="#ef4444" opacity="0.88">
                     <title>${esc(item.label)} Outflow: ${formatMoney(item.secondaryValue)}</title>
                 </rect>`;
             }

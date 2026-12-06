@@ -4,11 +4,13 @@
 
 ```mermaid
 flowchart TD
-    Client["Clients (Swagger UI / Postman / External Apps)"] --> Security["Spring Security + JWT Filter"]
+    Client["REST Clients (Swagger UI / Postman / External Apps)"] --> Security["Spring Security + JWT Filter"]
+    WebUI["Thymeleaf Portals (Client Banking & Admin Console)"] --> WebCtrl["WebPortalController & REST API Calls"]
+    WebCtrl --> Security
     Security --> Controllers["REST Controllers (/api/v1/*)"]
     Controllers --> Services["Domain Services (@Transactional, Pessimistic Locking, Idempotency)"]
     Services --> Repos["Spring Data JPA & Stored Procedure JDBC Repositories"]
-    Repos --> DB[("MySQL 8 Database (Tables, Constraints, Triggers, Routines)")]
+    Repos --> DB[("MySQL 8 Database (Flyway V1-V5, Triggers, Routines)")]
 ```
 
 ## 2. Entity-Relationship Diagram (ERD)
@@ -21,10 +23,15 @@ erDiagram
     USERS ||--o{ IDEMPOTENCY_KEYS : "initiates"
     USERS ||--o{ AUDIT_LOGS : "performs"
     USERS ||--o{ TRANSACTIONS : "initiates"
+    USERS ||--o{ CUSTOMERS : "suspends (suspended_by_user_id)"
+    USERS ||--o{ ACCOUNTS : "soft_deletes (deleted_by_user_id)"
+    USERS ||--o{ ACCOUNT_REQUESTS : "reviews"
 
     CUSTOMERS ||--o{ ACCOUNTS : "holds"
+    CUSTOMERS ||--o{ ACCOUNT_REQUESTS : "submits"
     ACCOUNT_TYPES ||--o{ ACCOUNTS : "classifies"
     LEDGER_ACCOUNTS ||--|| ACCOUNTS : "backs"
+    ACCOUNTS |o--o| ACCOUNT_REQUESTS : "opened_from"
 
     ACCOUNTS ||--o{ TRANSACTIONS : "source_account"
     ACCOUNTS ||--o{ TRANSACTIONS : "destination_account"
@@ -56,5 +63,11 @@ erDiagram
    - Concurrent `IN_PROGRESS` -> returns `409 CONFLICT` (`IDEMPOTENCY_IN_PROGRESS`).
 3. Financial transaction runs inside a single ACID boundary:
    - Acquires `PESSIMISTIC_WRITE` (`SELECT ... FOR UPDATE`) locks on accounts in ascending `id` order.
-   - Validates account status, customer status, currency, available funds, minimum balance, and daily withdrawal limit.
+   - Validates account status (not soft-deleted or frozen/closed), customer status (`ACTIVE`), currency, available funds, minimum balance, and daily withdrawal limit.
    - Inserts `transactions` record, posts balanced `ledger_entries`, updates `accounts.balance`, and marks idempotency key `COMPLETED`.
+
+## 5. Approval, Suspension & Soft-Delete Lifecycle (V4–V5)
+
+1. **Customer Onboarding:** Self-registered users start as `INACTIVE` (Waiting Approval). An admin approves (`ACTIVE`) or suspends (`SUSPENDED` with required `suspension_reason` and `suspended_at`).
+2. **Account Requests:** Approved customers submit rows in `account_requests` (`PENDING`). Only `ROLE_ADMIN` can approve (creating an `Account` + linked `2000-CUST-*` `LedgerAccount`) or reject with a note.
+3. **Account Soft-Delete & Recovery:** Admin deletion sets `accounts.deleted_at`, `deleted_by_user_id`, and `deletion_reason` while preserving all `transactions` and `ledger_entries`. Deleted accounts are excluded from customer queries and recoverable only by admins.
