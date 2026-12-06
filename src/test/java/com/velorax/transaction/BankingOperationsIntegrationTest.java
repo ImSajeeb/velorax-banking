@@ -280,6 +280,22 @@ class BankingOperationsIntegrationTest {
         byte[] pdfBytes = pdfRes.getResponse().getContentAsByteArray();
         assertThat(new String(pdfBytes, 0, 4, StandardCharsets.US_ASCII)).isEqualTo("%PDF");
 
+        // Empty statement (date range with no transactions) cannot be exported as CSV or PDF
+        String emptyDate = LocalDate.now(ZoneOffset.UTC).minusDays(10).toString();
+        mockMvc.perform(get("/api/v1/accounts/" + accAId + "/statement/csv")
+                        .param("from", emptyDate)
+                        .param("to", emptyDate)
+                        .header("Authorization", "Bearer " + tokenA))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.errorCode").value("EMPTY_STATEMENT"));
+
+        mockMvc.perform(get("/api/v1/accounts/" + accAId + "/statement/pdf")
+                        .param("from", emptyDate)
+                        .param("to", emptyDate)
+                        .header("Authorization", "Bearer " + tokenA))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.errorCode").value("EMPTY_STATEMENT"));
+
         // 8. Admin reporting & reconciliation
         mockMvc.perform(get("/api/v1/reports/reconciliation")
                         .header("Authorization", "Bearer " + adminToken))

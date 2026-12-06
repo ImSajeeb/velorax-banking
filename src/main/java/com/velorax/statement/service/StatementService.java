@@ -122,6 +122,7 @@ public class StatementService {
     @Transactional(readOnly = true)
     public byte[] exportCsv(Long accountId, Instant from, Instant to) {
         AccountStatementResponse statement = generateStatement(accountId, from, to);
+        requireNonEmptyEntries(statement);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try (OutputStreamWriter writer = new OutputStreamWriter(out, StandardCharsets.UTF_8);
              CSVPrinter printer = new CSVPrinter(writer, CSVFormat.Builder.create(CSVFormat.DEFAULT)
@@ -149,6 +150,7 @@ public class StatementService {
     @Transactional(readOnly = true)
     public byte[] exportPdf(Long accountId, Instant from, Instant to) {
         AccountStatementResponse statement = generateStatement(accountId, from, to);
+        requireNonEmptyEntries(statement);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Document document = new Document(PageSize.A4, 36, 36, 40, 36);
         try {
@@ -202,6 +204,15 @@ public class StatementService {
             return out.toByteArray();
         } catch (DocumentException e) {
             throw new IllegalStateException("Failed to generate PDF statement", e);
+        }
+    }
+
+    private void requireNonEmptyEntries(AccountStatementResponse statement) {
+        if (statement.entries() == null || statement.entries().isEmpty()) {
+            throw new BusinessException(
+                    "EMPTY_STATEMENT",
+                    "Cannot export an empty statement. No posted transactions found in the selected date range."
+            );
         }
     }
 

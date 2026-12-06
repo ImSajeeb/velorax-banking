@@ -145,7 +145,13 @@ const VeloraX = (() => {
             return;
         }
         if (!response.ok) {
-            throw new Error('Download failed (' + response.status + ')');
+            const contentType = response.headers.get('content-type') || '';
+            let msg = 'Download failed (' + response.status + ')';
+            if (contentType.includes('application/json')) {
+                const errData = await response.json().catch(() => null);
+                if (errData && errData.message) msg = errData.message;
+            }
+            throw new Error(msg);
         }
         const blob = await response.blob();
         const link = document.createElement('a');

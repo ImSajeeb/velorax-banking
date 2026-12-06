@@ -31,8 +31,8 @@
                     </div>
                     <div class="btn-group">
                         <button type="submit" class="btn btn-primary">Generate</button>
-                        <button type="button" class="btn btn-outline" onclick="downloadExport('csv')">Download CSV</button>
-                        <button type="button" class="btn btn-outline" onclick="downloadExport('pdf')">Download PDF</button>
+                        <button type="button" id="btnDownloadCsv" class="btn btn-outline" onclick="downloadExport('csv')" disabled title="Generate a statement first">Download CSV</button>
+                        <button type="button" id="btnDownloadPdf" class="btn btn-outline" onclick="downloadExport('pdf')" disabled title="Generate a statement first">Download PDF</button>
                     </div>
                 </form>
             </section>
@@ -62,17 +62,54 @@
 
 <div th:replace="~{fragments/layout :: scripts}"></div>
 <script>
+    let generatedSnapshot = null;
+
+    function getCurrentSelection() {
+        return {
+            accountId: document.getElementById('stmtAccountId').value || '',
+            query: buildQuery()
+        };
+    }
+
+    function syncExportButtons() {
+        const csvBtn = document.getElementById('btnDownloadCsv');
+        const pdfBtn = document.getElementById('btnDownloadPdf');
+        const sel = getCurrentSelection();
+        const isCurrent = Boolean(
+            generatedSnapshot
+            && generatedSnapshot.accountId === sel.accountId
+            && generatedSnapshot.query === sel.query
+        );
+        const canDownload = isCurrent && generatedSnapshot.hasEntries;
+        const disabledReason = !isCurrent
+            ? 'Generate the statement first'
+            : 'No posted transactions in this statement';
+
+        csvBtn.disabled = !canDownload;
+        pdfBtn.disabled = !canDownload;
+        csvBtn.title = canDownload ? 'Download CSV' : disabledReason;
+        pdfBtn.title = canDownload ? 'Download PDF' : disabledReason;
+    }
+
     document.addEventListener('DOMContentLoaded', async () => {
         if (!VeloraX.requireAuth('client')) return;
         await loadStatementAccounts();
+        syncExportButtons();
+
+        ['stmtAccountId', 'stmtFrom', 'stmtTo'].forEach(id => {
+            document.getElementById(id).addEventListener('change', () => {
+                generatedSnapshot = null;
+                syncExportButtons();
+            });
+        });
 
         const params = new URLSearchParams(window.location.search);
         const preselected = params.get('accountId');
         if (preselected) {
             document.getElementById('stmtAccountId').value = preselected;
-        }
-        if (document.getElementById('stmtAccountId').value) {
-            await generateStatement();
+            if (document.getElementById('stmtAccountId').value) {
+                await generateStatement();
+            }
         }
 
         document.getElementById('statementForm').addEventListener('submit', async (e) => {
@@ -102,10 +139,18 @@
 
     async function generateStatement() {
         const accountId = document.getElementById('stmtAccountId').value;
-        if (!accountId) return;
+        if (!accountId) {
+            VeloraX.toast('Please select an account first', 'error');
+            return;
+        }
+        const query = buildQuery();
         try {
-            const res = await VeloraX.request('/api/v1/accounts/' + accountId + '/statement' + buildQuery());
+            const res = await VeloraX.request('/api/v1/accounts/' + accountId + '/statement' + query);
             const s = res.data;
+            const hasEntries = Boolean(s.entries && s.entries.length > 0);
+            generatedSnapshot = { accountId, query, hasEntries };
+            syncExportButtons();
+
             document.getElementById('statementResultCard').classList.remove('hidden');
             document.getElementById('statementSummary').innerHTML = `
                 <div class="recon-grid">
@@ -117,8 +162,8 @@
             `;
 
             const tbody = document.getElementById('statementBody');
-            if (!s.entries || s.entries.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="7" class="empty-state">No posted ledger entries in the selected date range.</td></tr>';
+            if (!hasEntries) {
+                tbody.innerHTML = '<tr><td colspan="7" class="empty-state">No posted ledger entries in the selected date range. Export is disabled for empty statements.</td></tr>';
             } else {
                 tbody.innerHTML = s.entries.map(e => `
                     <tr>
@@ -133,17 +178,32 @@
                 `).join('');
             }
         } catch (err) {
+            generatedSnapshot = null;
+            syncExportButtons();
             VeloraX.toast(err.message || 'Failed to generate statement', 'error');
         }
     }
 
     async function downloadExport(format) {
-        const accountId = document.getElementById('stmtAccountId').value;
-        if (!accountId) return;
+        const sel = getCurrentSelection();
+        if (!sel.accountId) return;
+        const isCurrent = Boolean(
+            generatedSnapshot
+            && generatedSnapshot.accountId === sel.accountId
+            && generatedSnapshot.query === sel.query
+        );
+        if (!isCurrent) {
+            VeloraX.toast('Please generate the statement first before downloading.', 'error');
+            return;
+        }
+        if (!generatedSnapshot.hasEntries) {
+            VeloraX.toast('Cannot download an empty statement with no transactions.', 'error');
+            return;
+        }
         try {
             await VeloraX.downloadFile(
-                '/api/v1/accounts/' + accountId + '/statement/' + format + buildQuery(),
-                'statement-account-' + accountId + '.' + format
+                '/api/v1/accounts/' + sel.accountId + '/statement/' + format + sel.query,
+                'statement-account-' + sel.accountId + '.' + format
             );
             VeloraX.toast('Downloaded ' + format.toUpperCase() + ' statement', 'success');
         } catch (err) {
