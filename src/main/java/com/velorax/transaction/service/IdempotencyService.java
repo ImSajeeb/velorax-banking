@@ -23,9 +23,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
 import java.util.Optional;
 
-/**
- * Coordinates idempotent request execution across concurrent and repeated API calls.
- */
 @Service
 public class IdempotencyService {
 
@@ -45,6 +42,7 @@ public class IdempotencyService {
         this.objectMapper = objectMapper;
         this.clock = clock;
         this.ttlHours = ttlHours;
+        // Isolate key reservation/failure tracking so status persists even if the outer financial tx rolls back.
         this.requiresNewTx = new TransactionTemplate(transactionManager);
         this.requiresNewTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }

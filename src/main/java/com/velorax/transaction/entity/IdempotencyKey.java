@@ -13,9 +13,6 @@ import jakarta.persistence.UniqueConstraint;
 
 import java.time.Instant;
 
-/**
- * Persisted idempotency record preventing duplicate execution of financial mutations.
- */
 @Entity
 @Table(
         name = "idempotency_keys",

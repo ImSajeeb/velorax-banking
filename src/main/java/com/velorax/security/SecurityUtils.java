@@ -4,9 +4,6 @@ import com.velorax.common.exception.UnauthorizedAccessException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-/**
- * Helper methods for inspecting the authenticated principal and enforcing ownership checks.
- */
 public final class SecurityUtils {
 
     private SecurityUtils() {

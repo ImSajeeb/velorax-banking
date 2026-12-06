@@ -19,9 +19,6 @@ import java.time.Instant;
 import java.util.HashSet;
 import java.util.Set;
 
-/**
- * Authentication principal persisted in the {@code users} table.
- */
 @Entity
 @Table(name = "users")
 public class User {

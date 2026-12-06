@@ -7,9 +7,6 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Loads application users by username for authentication and JWT verification.
- */
 @Service
 public class CustomUserDetailsService implements UserDetailsService {
 

@@ -10,9 +10,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
 
-/**
- * Records structured administrative actions in the {@code audit_logs} table.
- */
 @Service
 public class AuditService {
 

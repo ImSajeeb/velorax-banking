@@ -124,7 +124,7 @@ const VeloraX = (() => {
                 const details = Object.entries(data.validationErrors)
                     .map(([k, v]) => k + ': ' + v)
                     .join('; ');
-                if (details) msg += ' — ' + details;
+                if (details) msg += ': ' + details;
             }
             const err = new Error(msg);
             err.errorCode = data && data.errorCode ? data.errorCode : 'HTTP_' + response.status;

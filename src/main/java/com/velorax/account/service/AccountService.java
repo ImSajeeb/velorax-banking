@@ -31,9 +31,6 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.util.Map;
 
-/**
- * Manages bank account creation, balance reconciliation, and status lifecycle.
- */
 @Service
 public class AccountService {
 

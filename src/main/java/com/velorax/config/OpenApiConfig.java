@@ -9,9 +9,6 @@ import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/**
- * Configures Swagger/OpenAPI 3 metadata and Bearer JWT security scheme.
- */
 @Configuration
 public class OpenApiConfig {
 
@@ -21,7 +18,7 @@ public class OpenApiConfig {
     public OpenAPI veloraXOpenAPI() {
         return new OpenAPI()
                 .info(new Info()
-                        .title("VeloraX – Core Banking REST API")
+                        .title("VeloraX - Core Banking REST API")
                         .description("A transaction-safe Core Banking Management System with double-entry ledger accounting.")
                         .version("v1")
                         .contact(new Contact().name("Sajeeb Khan")))

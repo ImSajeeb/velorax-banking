@@ -20,9 +20,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Manages customer profiles, search, updates, and lifecycle status transitions.
- */
 @Service
 public class CustomerService {
 

@@ -4,9 +4,6 @@ import org.springframework.data.domain.Page;
 
 import java.util.List;
 
-/**
- * Standardized pagination payload decoupled from Spring Data's internal Page JSON structure.
- */
 public record PagedResponse<T>(
         List<T> content,
         int page,

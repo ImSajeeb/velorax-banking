@@ -9,9 +9,6 @@ import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 
-/**
- * Product definition for bank accounts (e.g., SAVINGS, CURRENT).
- */
 @Entity
 @Table(name = "account_types")
 public class AccountType {

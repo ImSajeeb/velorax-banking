@@ -21,9 +21,6 @@ import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.time.Instant;
 
-/**
- * Customer bank account linked to a dedicated liability ledger account.
- */
 @Entity
 @Table(name = "accounts")
 public class Account {

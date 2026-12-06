@@ -5,9 +5,6 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
 import java.util.Map;
 
-/**
- * Standard error payload returned by {@link GlobalExceptionHandler}.
- */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ApiErrorResponse(
         boolean success,

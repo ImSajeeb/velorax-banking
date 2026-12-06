@@ -19,9 +19,6 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.Map;
 
-/**
- * REST endpoints for user registration, login, and token identity inspection.
- */
 @RestController
 @RequestMapping("/api/v1/auth")
 @Tag(name = "Authentication", description = "Customer registration and JWT authentication endpoints")

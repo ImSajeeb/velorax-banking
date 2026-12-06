@@ -16,9 +16,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Administrative REST endpoint for inspecting platform audit logs.
- */
 @RestController
 @RequestMapping("/api/v1/audit-logs")
 @Tag(name = "Audit Logs", description = "Administrative audit trail endpoints")

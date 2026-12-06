@@ -15,9 +15,6 @@ import java.time.Instant;
 import java.util.Date;
 import java.util.List;
 
-/**
- * Generates and validates HMAC-SHA256 JWT access tokens.
- */
 @Service
 public class JwtService {
 

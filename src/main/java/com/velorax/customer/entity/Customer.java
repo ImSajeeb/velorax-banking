@@ -18,9 +18,6 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.LocalDate;
 
-/**
- * Core customer profile mapped to the {@code customers} table.
- */
 @Entity
 @Table(name = "customers")
 public class Customer {

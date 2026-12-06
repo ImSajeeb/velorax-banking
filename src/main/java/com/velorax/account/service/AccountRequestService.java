@@ -28,9 +28,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.util.Map;
 
-/**
- * Manages customer requests to open new bank accounts and administrator approvals/rejections.
- */
 @Service
 public class AccountRequestService {
 

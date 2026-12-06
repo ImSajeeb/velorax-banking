@@ -18,9 +18,6 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Instant;
 
-/**
- * Master financial transaction record mapped to {@code transactions}.
- */
 @Entity
 @Table(name = "transactions")
 public class Transaction {

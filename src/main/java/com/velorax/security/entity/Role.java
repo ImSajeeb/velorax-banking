@@ -7,9 +7,6 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/**
- * Authorization role assigned to platform users.
- */
 @Entity
 @Table(name = "roles")
 public class Role {

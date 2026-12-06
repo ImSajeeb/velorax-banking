@@ -10,9 +10,6 @@ import jakarta.persistence.Table;
 
 import java.time.Instant;
 
-/**
- * Immutable audit record capturing administrative and security-relevant events.
- */
 @Entity
 @Table(name = "audit_logs")
 public class AuditLog {

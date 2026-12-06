@@ -7,9 +7,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Clock;
 
-/**
- * Shared infrastructure beans for VeloraX.
- */
 @Configuration
 public class ApplicationConfig {
 

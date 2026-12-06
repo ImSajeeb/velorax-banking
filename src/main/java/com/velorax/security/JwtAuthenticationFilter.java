@@ -15,9 +15,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 
-/**
- * Extracts and validates Bearer JWT tokens on incoming HTTP requests.
- */
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 

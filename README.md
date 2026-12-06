@@ -1,4 +1,4 @@
-# VeloraX — Core Banking Platform & REST API
+# VeloraX - Core Banking Platform & REST API
 
 A transaction-safe core banking backend and dual-portal web application built with **Java 21**, **Spring Boot 3**, **Spring Security (JWT)**, **Spring Data JPA**, **MySQL 8**, **Flyway**, and **Thymeleaf**.
 
@@ -51,20 +51,20 @@ Most sample banking apps simply store a number in a `balance` column and overwri
 VeloraX includes a built-in **Thymeleaf** web interface styled with a **Light / Dark theme toggle** and backed directly by the JWT REST API:
 
 ### Client Banking Portal
-- `/login`, `/register` — Customer sign-up and JWT login (admins route to `/admin`; customers route to `/dashboard`).
-- `/dashboard` — Balance summary, virtual account cards (with show/hide account numbers and copy button), personal inflow/outflow chart, recent transactions, and clickable approval/suspension notices.
-- `/accounts` — Request new accounts, track request status (`Waiting Approval`, `Approved`, `Rejected`), check balance vs. ledger totals, and copy account numbers.
-- `/transactions` — Deposit, withdraw, and transfer money on own active accounts with live balance-after preview, Request ID (`Idempotency-Key`) control, quick own-account chips, transaction history filters, and debit/credit breakdown modal.
-- `/statements` — Date-range statement viewer with **CSV** and **PDF** downloads.
-- `/profile` — View customer ID/status and update personal contact details.
+- `/login`, `/register`: Customer sign-up and JWT login (admins route to `/admin`; customers route to `/dashboard`).
+- `/dashboard`: Balance summary, virtual account cards (with show/hide account numbers and copy button), personal inflow/outflow chart, recent transactions, and clickable approval/suspension notices.
+- `/accounts`: Request new accounts, track request status (`Waiting Approval`, `Approved`, `Rejected`), check balance vs. ledger totals, and copy account numbers.
+- `/transactions`: Deposit, withdraw, and transfer money on own active accounts with live balance-after preview, Request ID (`Idempotency-Key`) control, quick own-account chips, transaction history filters, and debit/credit breakdown modal.
+- `/statements`: Date-range statement viewer with **CSV** and **PDF** downloads.
+- `/profile`: View customer ID/status and update personal contact details.
 
 ### Admin Operations Portal
 *(Protected by `ROLE_ADMIN` checks in both Spring Security and the UI)*
-- `/admin` — Platform totals, balance reconciliation summary, daily transaction chart, status breakdown, recent transactions, and recent audit activity.
-- `/admin/customers` — Pending-approval queue, status filter tabs, one-click approve, inline open-account modal, edit profile, and suspend-with-reason modal.
-- `/admin/accounts` — Pending **Account Requests** tab (approve & open or reject with note), active/frozen account controls, balance check, soft-delete modal, and **Deleted Accounts** tab with one-click restore.
-- `/admin/transactions` — Cross-customer transaction search, debit/credit breakdown, and reversal modal with audit reason.
-- `/admin/reports` — Monthly summaries, daily volume, status breakdown, full account-to-ledger reconciliation table, and searchable audit logs.
+- `/admin`: Platform totals, balance reconciliation summary, daily transaction chart, status breakdown, recent transactions, and recent audit activity.
+- `/admin/customers`: Pending-approval queue, status filter tabs, one-click approve, inline open-account modal, edit profile, and suspend-with-reason modal.
+- `/admin/accounts`: Pending **Account Requests** tab (approve & open or reject with note), active/frozen account controls, balance check, soft-delete modal, and **Deleted Accounts** tab with one-click restore.
+- `/admin/transactions`: Cross-customer transaction search, debit/credit breakdown, and reversal modal with audit reason.
+- `/admin/reports`: Monthly summaries, daily volume, status breakdown, full account-to-ledger reconciliation table, and searchable audit logs.
 
 ---
 
@@ -134,11 +134,11 @@ VeloraX includes a built-in **Thymeleaf** web interface styled with a **Light / 
 
 Flyway applies five migrations in `src/main/resources/db/migration`:
 
-1. **`V1__init_schema.sql`** — Core tables (`users`, `roles`, `user_roles`, `customers`, `account_types`, `ledger_accounts`, `accounts`, `transactions`, `ledger_entries`, `idempotency_keys`, `audit_logs`) with foreign keys, check constraints, and indexes.
-2. **`V2__routines.sql`** — Ledger immutability triggers (`trg_ledger_entries_prevent_update`, `trg_ledger_entries_prevent_delete`), SQL functions (`fn_calculate_account_balance`, `fn_get_total_deposits`, `fn_get_total_withdrawals`), and stored procedures (`sp_generate_account_statement`, `sp_get_monthly_transaction_summary`, `sp_get_customer_account_summary`).
-3. **`V3__seed_data.sql`** — Reference roles (`ROLE_ADMIN`, `ROLE_CUSTOMER`), account types (`SAVINGS`, `CURRENT`), and system cash settlement account (`1000-CASH-SETTLEMENT`).
-4. **`V4__account_soft_delete.sql`** — Soft-delete metadata columns on `accounts` (`deleted_at`, `deleted_by_user_id`, `deletion_reason`).
-5. **`V5__customer_suspension_and_account_requests.sql`** — Suspension columns on `customers` and the `account_requests` table.
+1. **`V1__init_schema.sql`**: Core tables (`users`, `roles`, `user_roles`, `customers`, `account_types`, `ledger_accounts`, `accounts`, `transactions`, `ledger_entries`, `idempotency_keys`, `audit_logs`) with foreign keys, check constraints, and indexes.
+2. **`V2__routines.sql`**: Ledger immutability triggers (`trg_ledger_entries_prevent_update`, `trg_ledger_entries_prevent_delete`), SQL functions (`fn_calculate_account_balance`, `fn_get_total_deposits`, `fn_get_total_withdrawals`), and stored procedures (`sp_generate_account_statement`, `sp_get_monthly_transaction_summary`, `sp_get_customer_account_summary`).
+3. **`V3__seed_data.sql`**: Reference roles (`ROLE_ADMIN`, `ROLE_CUSTOMER`), account types (`SAVINGS`, `CURRENT`), and system cash settlement account (`1000-CASH-SETTLEMENT`).
+4. **`V4__account_soft_delete.sql`**: Soft-delete metadata columns on `accounts` (`deleted_at`, `deleted_by_user_id`, `deletion_reason`).
+5. **`V5__customer_suspension_and_account_requests.sql`**: Suspension columns on `customers` and the `account_requests` table.
 
 See [docs/architecture-and-erd.md](docs/architecture-and-erd.md) for the entity-relationship and workflow diagrams.
 

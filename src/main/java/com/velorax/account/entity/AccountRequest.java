@@ -17,9 +17,6 @@ import jakarta.persistence.Table;
 
 import java.time.Instant;
 
-/**
- * Customer request to open a new bank account, awaiting administrator approval.
- */
 @Entity
 @Table(name = "account_requests")
 public class AccountRequest {

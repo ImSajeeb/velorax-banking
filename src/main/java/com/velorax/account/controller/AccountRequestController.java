@@ -24,9 +24,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * REST endpoints for customer account opening requests and admin approval/rejection.
- */
 @RestController
 @RequestMapping("/api/v1/account-requests")
 @Tag(name = "Account Requests", description = "Customer requests to open new bank accounts and admin approvals")

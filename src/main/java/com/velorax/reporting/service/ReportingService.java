@@ -40,9 +40,6 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 
-/**
- * Generates financial summaries, daily volumes, and ledger-reconciliation reports.
- */
 @Service
 public class ReportingService {
 

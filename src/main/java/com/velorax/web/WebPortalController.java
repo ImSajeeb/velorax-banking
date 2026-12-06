@@ -4,9 +4,6 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 
-/**
- * Serves the separated Client Banking Portal and Admin Operations Portal Thymeleaf views.
- */
 @Controller
 public class WebPortalController {
 

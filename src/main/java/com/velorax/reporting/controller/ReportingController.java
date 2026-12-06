@@ -24,9 +24,6 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 
-/**
- * REST endpoints for financial summaries, daily transaction volume, and ledger reconciliation.
- */
 @RestController
 @RequestMapping("/api/v1/reports")
 @Tag(name = "Reporting", description = "Financial summaries, daily volume, and balance reconciliation reports")

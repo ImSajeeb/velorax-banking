@@ -22,9 +22,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.List;
 
-/**
- * Enforces double-entry bookkeeping invariants and provides ledger queries.
- */
 @Service
 public class LedgerService {
 
@@ -67,10 +64,7 @@ public class LedgerService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "System cash settlement ledger account is not configured: " + CASH_SETTLEMENT_CODE));
     }
-
-    /**
-     * Persists a balanced set of debit and credit ledger entries within an active transaction.
-     */
+    // MANDATORY ensures ledger entries are never persisted outside an active transaction boundary.
     @Transactional(propagation = Propagation.MANDATORY)
     public List<LedgerEntry> postBalancedEntries(Transaction transaction, List<LedgerPostingLine> lines) {
         if (lines == null || lines.size() < 2) {

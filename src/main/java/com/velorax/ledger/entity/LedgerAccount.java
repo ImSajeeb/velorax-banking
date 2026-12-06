@@ -12,9 +12,6 @@ import jakarta.persistence.Table;
 
 import java.time.Instant;
 
-/**
- * Chart of accounts node mapped to {@code ledger_accounts}.
- */
 @Entity
 @Table(name = "ledger_accounts")
 public class LedgerAccount {

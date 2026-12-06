@@ -32,9 +32,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
 
-/**
- * REST endpoints for deposits, withdrawals, transfers, reversals, and transaction history queries.
- */
 @RestController
 @RequestMapping("/api/v1/transactions")
 @Tag(name = "Transactions", description = "Idempotent financial operations and transaction history")

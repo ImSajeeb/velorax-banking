@@ -11,9 +11,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * REST endpoints for inspecting immutable double-entry ledger records.
- */
 @RestController
 @RequestMapping("/api/v1/ledger")
 @Tag(name = "Ledger", description = "Double-entry ledger audit and verification endpoints")

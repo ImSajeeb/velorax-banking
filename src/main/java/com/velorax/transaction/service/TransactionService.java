@@ -44,9 +44,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
 
-/**
- * Executes atomic, locked, idempotent, double-entry financial operations.
- */
 @Service
 public class TransactionService {
 

@@ -22,14 +22,12 @@ import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 
-/**
- * REST endpoints for account statement retrieval and CSV/PDF exports.
- */
 @RestController
 @RequestMapping("/api/v1/accounts/{accountId}/statement")
 @Tag(name = "Statements", description = "Account statement generation and CSV/PDF export")
 public class StatementController {
 
+    // Stop at .999s instead of LocalTime.MAX so MySQL DATETIME(6) does not round up past midnight.
     private static final LocalTime END_OF_DAY_MILLIS = LocalTime.of(23, 59, 59, 999_000_000);
 
     private final StatementService statementService;

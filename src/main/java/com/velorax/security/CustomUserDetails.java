@@ -8,9 +8,6 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 import java.util.Collection;
 
-/**
- * Spring Security principal carrying the database user ID for ownership enforcement.
- */
 public class CustomUserDetails implements UserDetails {
 
     private final Long userId;

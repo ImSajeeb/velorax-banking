@@ -4,9 +4,6 @@ import com.velorax.account.entity.AccountStatus;
 
 import java.math.BigDecimal;
 
-/**
- * Balance snapshot comparing the stored account balance with the ledger-reconstructed balance.
- */
 public record AccountBalanceResponse(
         Long accountId,
         String accountNumber,

@@ -19,9 +19,6 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 import java.io.IOException;
 
-/**
- * Configures stateless JWT security and role-based endpoint protection.
- */
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity

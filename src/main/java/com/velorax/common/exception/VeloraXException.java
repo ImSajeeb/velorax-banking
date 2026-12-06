@@ -2,9 +2,6 @@ package com.velorax.common.exception;
 
 import org.springframework.http.HttpStatus;
 
-/**
- * Base domain exception carrying an HTTP status and machine-readable error code.
- */
 public abstract class VeloraXException extends RuntimeException {
 
     private final HttpStatus status;

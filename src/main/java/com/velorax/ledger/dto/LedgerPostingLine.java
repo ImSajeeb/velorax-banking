@@ -5,9 +5,6 @@ import com.velorax.ledger.entity.LedgerEntryType;
 
 import java.math.BigDecimal;
 
-/**
- * Internal value object representing one debit or credit posting line.
- */
 public record LedgerPostingLine(
         LedgerAccount ledgerAccount,
         LedgerEntryType entryType,

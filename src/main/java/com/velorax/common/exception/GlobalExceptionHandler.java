@@ -18,9 +18,6 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * Translates domain, validation, security, and persistence exceptions into consistent API error responses.
- */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 

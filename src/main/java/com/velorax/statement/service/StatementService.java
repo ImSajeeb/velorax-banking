@@ -45,9 +45,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Generates ledger-backed account statements and exports them to JSON, CSV, and PDF.
- */
 @Service
 public class StatementService {
 
@@ -88,6 +85,7 @@ public class StatementService {
             throw new BusinessException("INVALID_DATE_RANGE", "Statement start date must not be after end date");
         }
 
+        // Use the MySQL stored procedure in production; fall back to JPA queries for H2 integration tests.
         StatementData data = mysqlDatabase
                 ? fetchViaStoredProcedure(account, start, end)
                 : fetchViaJpa(account, start, end);
@@ -162,7 +160,7 @@ public class StatementService {
             Font headerFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 9, Color.WHITE);
             Font cellFont = FontFactory.getFont(FontFactory.HELVETICA, 8.5f, Color.BLACK);
 
-            Paragraph title = new Paragraph("VeloraX Core Banking — Account Statement", titleFont);
+            Paragraph title = new Paragraph("VeloraX Core Banking - Account Statement", titleFont);
             title.setSpacingAfter(6f);
             document.add(title);
 
@@ -249,6 +247,7 @@ public class StatementService {
                 }
         );
 
+        // When the window has no entries, the stored procedure returns zero rows, so query opening balance directly.
         BigDecimal opening = openingHolder[0];
         if (opening == null) {
             opening = ledgerEntryRepository.calculateOpeningBalanceBefore(account.getLedgerAccount().getId(), start);
